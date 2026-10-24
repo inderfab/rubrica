@@ -158,6 +158,14 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
 - ~~**Kritischer Punkt – zuerst testen:**~~ **Erledigt (2026-07-10):** Apple hält sich bei Kontaktgruppen nicht an den offiziellen vCard4-Standard (`KIND:group`/`MEMBER`), sondern nutzt proprietäre Properties (`X-ADDRESSBOOKSERVER-KIND`, `X-ADDRESSBOOKSERVER-MEMBER`) — per Spike auf einem iPhone verifiziert, Gruppe erscheint korrekt mit Mitgliedern (siehe Abschnitt 9).
 - **Wichtiger Praxis-Befund aus dem Spike:** macOS/iOS Kontakte.app führt bei manuellem CardDAV-Setup ("Erweitert") immer eine HTTPS-Autodiscovery auf den Ports 8443/8843/443 durch, unabhängig vom eingetragenen Port. Radicale muss daher HTTPS auf einem dieser Ports anbieten (Dev: selbstsigniertes Zertifikat, automatisch von `scripts/radicale-dev.sh` erzeugt; Produktivbetrieb: siehe Abschnitt 7).
 - Auth: `htpasswd` mit bcrypt (`config/radicale.conf.example`), Passwort setzen via `scripts/radicale_set_password.py <user> <passwort>`.
+- **Login-Cache (2026-10-24, v1.34.1):** Radicale prüft das bcrypt-Passwort (Kosten 12, ca. 0,3 s CPU) bei
+  jedem Request neu, solange `[auth] cache_logins` auf dem Standardwert `False` steht. Da die App alle 5 Minuten
+  pro Kontakt einmal anfragt (`kontakte_app_intake.pruefe_kontakt_aenderungen`, ca. 1500 Requests hintereinander),
+  belegte Radicale dadurch im Mittel die Hälfte eines Prozessorkerns, während des Abgleichs einen ganzen. Seither
+  steht `cache_logins = True` im Beispiel (`config/radicale.conf.example`) und wird bei bestehenden Installationen
+  beim Start der Menüleisten-App nachgetragen (`menubar/radicale_conf.py`, idempotent, ein ausdrücklich gesetzter
+  Wert bleibt). Gemessen: 0,275 s auf 3 ms je Request. Die Abfrage je Kontakt selbst bleibt bewusst bestehen
+  (nach dem Cache ca. 1,5 % Last); eine einzelne Sammelabfrage (REPORT) wäre die weiterführende Optimierung.
 
 ### 5.3 Datenablage
 - Konfiguration und SQLite-DB liegen unter `~/Library/Application Support/Rubrica/` (analog zum Archivio-Vorgehen, Pfad steuerbar über `RUBRICA_DATA_DIR`).

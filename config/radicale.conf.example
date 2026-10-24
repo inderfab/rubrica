@@ -15,6 +15,10 @@ key = __RUBRICA_DATA_DIR__/radicale-tls/key.pem
 type = htpasswd
 htpasswd_filename = __RUBRICA_DATA_DIR__/radicale-htpasswd
 htpasswd_encryption = bcrypt
+# Erfolgreiche Anmeldungen kurz merken (Radicale-Vorgabe: 15 s). Ohne das rechnet
+# Radicale bei JEDEM Request ein bcrypt-Passwort-Hash (~0,3 s CPU) - ein Abgleich
+# mit einer Anfrage je Kontakt belegte dadurch dauerhaft einen ganzen Prozessorkern.
+cache_logins = True
 
 [storage]
 # Wird von scripts/radicale-dev.sh mit dem tatsaechlichen RUBRICA_DATA_DIR ersetzt

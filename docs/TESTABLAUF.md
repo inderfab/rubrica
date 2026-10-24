@@ -22,7 +22,7 @@ ab 1.33.1 (Zentralennummer bei einer/einem Mitarbeitenden statt nur bei einem ei
 namenlosen Firmenkontakt). B20 und G19 neu ab 1.34.0 (Telefonnummern-Liste im
 Kontaktformular in fester Reihenfolge statt Einfügereihenfolge; CSV hat jetzt eine
 eigene Spalte „Telefon Allgemein", damit eine „Zentrale"-Nummer nicht mehr zusammen
-mit der Direktnummer in derselben CSV-Zelle steht). Offene Befunde siehe unten.
+mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). Offene Befunde siehe unten.
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -52,6 +52,8 @@ synchronisieren** urteilen.
 | A3 | ✅ | Rechner neu starten und anmelden | Rubrica läuft wieder, ohne dass jemand etwas startet | 1× Rubrica startet korrekt (Archivio startet doppelt — anderes Projekt) |
 | A4 | ✅ | Im Browser die Kontaktliste öffnen | Alle Kontakte da, Anzahl stimmt | |
 | A5 | ✅ | Menüleisten-Symbol anklicken | Web-Oberfläche und CardDAV zeigen beide grün | |
+| A6 | ⬜ | Nach dem Update auf 1.34.1: im Terminal `ps -o %cpu,time -p $(pgrep -f "radicale --config")` ausführen, nach ein paar Minuten nochmals | Der Radicale-Prozess liegt dauerhaft im einstelligen Prozentbereich (vorher ~50 % im Mittel, zeitweise ~100 %) | neu ab 1.34.1 |
+| A7 | ⬜ | In `~/Library/Application Support/Rubrica/radicale.conf` unter `[auth]` nachsehen | Zeile `cache_logins = True` steht dort (vom Update nachgetragen) | neu ab 1.34.1 |
 
 ---
 

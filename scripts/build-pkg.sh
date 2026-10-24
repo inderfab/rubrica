@@ -114,6 +114,7 @@ cp scripts/migrate-radicale-user.sh "$APP/Contents/Resources/"
 cp scripts/reset-radicale-clean.sh  "$APP/Contents/Resources/"
 cp menubar/app.py                   "$APP/Contents/Resources/rubrica_menubar.py"
 cp menubar/updater.py                "$APP/Contents/Resources/"
+cp menubar/radicale_conf.py          "$APP/Contents/Resources/"
 cp menubar/icon.png                 "$APP/Contents/Resources/"
 cp scripts/generate-cert.sh         "$APP/Contents/Resources/"
 

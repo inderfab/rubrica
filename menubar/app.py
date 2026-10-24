@@ -26,6 +26,7 @@ import rumps
 # mitkopiert - Pythons sys.path[0] ist beim direkten Skriptaufruf immer das
 # Verzeichnis des laufenden Skripts, das funktioniert daher in Dev und Produktion
 # identisch, ohne dass "menubar" ein echtes installiertes Package sein muesste.
+import radicale_conf
 import updater
 
 # RADICALE_PORT bleibt bewusst fest (kein bekannter Konfliktfall, vermeidet
@@ -174,6 +175,12 @@ def _bereite_radicale_vor():
         beispiel = _HERE / "config" / "radicale.conf.example"
         text = beispiel.read_text().replace("__RUBRICA_DATA_DIR__", str(_DATA_DIR))
         conf.write_text(text)
+    else:
+        alt = conf.read_text()
+        neu = radicale_conf.login_cache_aktivieren(alt)
+        if neu != alt:
+            conf.write_text(neu)
+            log.info("radicale.conf: cache_logins nachgetragen")
 
 
 class Kindprozess:
