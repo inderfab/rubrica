@@ -10,6 +10,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 
+import kontakte_app_intake
 import mail_erinnerung
 import mail_intake
 from config import settings
@@ -44,6 +45,8 @@ def einstellungen_form(request: Request, gespeichert: str = "", sync: str = "", 
         "mail_ergebnis": mail,
         "reset_ergebnis": reset,
         "erinnerung_ergebnis": erinnerung,
+        "abgleich": kontakte_app_intake.abgleich_einstellungen(),
+        "abgleich_tag_auswahl": kontakte_app_intake.TAG_MINUTEN_AUSWAHL,
         "archivio_signatur_db_path": settings.get("archivio.signatur_db_path", "") or "",
         "archivio_min_mails": settings.get("archivio.min_mails", 2),
         "archivio_eigene_domains": ", ".join(settings.get("archivio.eigene_domains", []) or []),
@@ -267,6 +270,16 @@ def _speichere_einstellungen_formular(form) -> None:
     except ValueError:
         smtp_eskalation_tage = 0
 
+    def _auswahl(feld: str, erlaubt: tuple, standard: int) -> int:
+        try:
+            wert = int(form.get(feld) or standard)
+        except ValueError:
+            return standard
+        return wert if wert in erlaubt else standard
+
+    tag_von = _auswahl("abgleich_tag_von", tuple(range(0, 24)), kontakte_app_intake.STANDARD_TAG_VON)
+    tag_bis = _auswahl("abgleich_tag_bis", tuple(range(1, 25)), kontakte_app_intake.STANDARD_TAG_BIS)
+
     # Firmenname, Logo und die sichtbaren Felder stehen bewusst auf der
     # Export-Seite (web/export.py) - sie wirken sich nur dort aus.
     settings.save({
@@ -286,6 +299,13 @@ def _speichere_einstellungen_formular(form) -> None:
             "username": smtp_username, "password": smtp_password,
             "empfaenger": smtp_empfaenger,
             "empfaenger2": smtp_empfaenger2, "eskalation_tage": smtp_eskalation_tage,
+        },
+        "abgleich": {
+            "tag_minuten": _auswahl("abgleich_tag_minuten", kontakte_app_intake.TAG_MINUTEN_AUSWAHL,
+                                    kontakte_app_intake.STANDARD_TAG_MINUTEN),
+            "nacht_minuten": _auswahl("abgleich_nacht_minuten", kontakte_app_intake.NACHT_MINUTEN_AUSWAHL,
+                                      kontakte_app_intake.STANDARD_NACHT_MINUTEN),
+            "tag_von": tag_von, "tag_bis": tag_bis,
         },
     })
 

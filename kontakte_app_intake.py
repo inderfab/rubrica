@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from datetime import datetime
 
 from db import queries
 from importer.vcard import finde_match, parse_vcf
@@ -63,6 +64,60 @@ _GRUPPEN_MUSTER = re.compile(r"X-ADDRESSBOOKSERVER-KIND:\s*group", re.IGNORECASE
 
 def konfiguriert() -> bool:
     return bool(radicale.settings.get("radicale.base_url", ""))
+
+
+# Takt des automatischen Abgleichs mit Kontakte.app (Nutzer-Vorgabe): tagsueber
+# engmaschiger, nachts selten oder gar nicht. Jeder Durchlauf fragt Radicale pro
+# Kontakt einmal an - das muss nicht rund um die Uhr im Fuenf-Minuten-Takt laufen.
+# Die Werte stehen in den Einstellungen; alles ausserhalb der erlaubten Auswahl
+# (von Hand veraenderte config.yaml) faellt auf die Vorgabe zurueck, statt den
+# Abgleich stillzulegen oder im Sekundentakt laufen zu lassen.
+TAG_MINUTEN_AUSWAHL = (5, 10, 30)
+NACHT_MINUTEN_AUSWAHL = (0, 30, 60)  # 0 = nachts nicht abgleichen
+STANDARD_TAG_MINUTEN = 10
+STANDARD_NACHT_MINUTEN = 60
+STANDARD_TAG_VON = 7
+STANDARD_TAG_BIS = 18
+
+
+def abgleich_einstellungen() -> dict:
+    def _zahl(schluessel: str, standard: int) -> int:
+        try:
+            return int(radicale.settings.get(f"abgleich.{schluessel}", standard))
+        except (TypeError, ValueError):
+            return standard
+
+    tag = _zahl("tag_minuten", STANDARD_TAG_MINUTEN)
+    nacht = _zahl("nacht_minuten", STANDARD_NACHT_MINUTEN)
+    von = _zahl("tag_von", STANDARD_TAG_VON)
+    bis = _zahl("tag_bis", STANDARD_TAG_BIS)
+    if not (0 <= von < bis <= 24):
+        von, bis = STANDARD_TAG_VON, STANDARD_TAG_BIS
+    return {
+        "tag_minuten": tag if tag in TAG_MINUTEN_AUSWAHL else STANDARD_TAG_MINUTEN,
+        "nacht_minuten": nacht if nacht in NACHT_MINUTEN_AUSWAHL else STANDARD_NACHT_MINUTEN,
+        "tag_von": von, "tag_bis": bis,
+    }
+
+
+def abgleich_intervall_sekunden(jetzt: datetime) -> "int | None":
+    """Abstand zwischen zwei Abgleichen zur Uhrzeit `jetzt` (Ortszeit des Servers),
+    None = jetzt nicht abgleichen. Tag ist von <= Stunde < bis, "7-18" also 07:00 bis
+    18:00."""
+    e = abgleich_einstellungen()
+    if e["tag_von"] <= jetzt.hour < e["tag_bis"]:
+        return e["tag_minuten"] * 60
+    return e["nacht_minuten"] * 60 or None
+
+
+def abgleich_faellig(jetzt: datetime, sekunden_seit_letztem: "float | None") -> bool:
+    """`sekunden_seit_letztem` None = noch nie gelaufen. Beim Wechsel von der Nacht in
+    den Tag ist der letzte Lauf in der Regel laenger her als der Tagesabstand, der
+    Abgleich startet dann sofort um 07:00 statt erst eine Periode spaeter."""
+    intervall = abgleich_intervall_sekunden(jetzt)
+    if intervall is None:
+        return False
+    return sekunden_seit_letztem is None or sekunden_seit_letztem >= intervall
 
 
 def _fremde_vcf_namen(client) -> "list[str] | None":

@@ -121,6 +121,49 @@
 <form method="post" action="/einstellungen" id="einstellungen-form"
       hx-post="/einstellungen" hx-trigger="change" hx-target="#einstellungen-status" hx-swap="innerHTML">
     <details class="einstell-block">
+        <summary>Abgleich mit Kontakte.app</summary>
+        <p class="empty" style="padding:0 0 0.5rem">
+            Wie oft Rubrica nachsieht, ob in Kontakte.app etwas angelegt, geändert oder gelöscht wurde.
+            Tagsüber engmaschiger, nachts seltener oder gar nicht. Der Knopf „Jetzt prüfen“ auf der
+            <a href="/vorschlaege">Vorschläge</a>-Seite funktioniert zu jeder Zeit.
+        </p>
+        <div class="grid-2">
+            <div class="field">
+                <label>Arbeitstag: alle</label>
+                <select name="abgleich_tag_minuten">
+                    {% for m in abgleich_tag_auswahl %}
+                    <option value="{{ m }}" {{ 'selected' if abgleich.tag_minuten == m }}>{{ m }} Minuten</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Nacht (ausserhalb der Arbeitszeit): alle</label>
+                <select name="abgleich_nacht_minuten">
+                    <option value="0" {{ 'selected' if abgleich.nacht_minuten == 0 }}>nicht abgleichen</option>
+                    <option value="60" {{ 'selected' if abgleich.nacht_minuten == 60 }}>1 Stunde</option>
+                    <option value="30" {{ 'selected' if abgleich.nacht_minuten == 30 }}>30 Minuten</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Arbeitstag von</label>
+                <select name="abgleich_tag_von">
+                    {% for h in range(0, 24) %}
+                    <option value="{{ h }}" {{ 'selected' if abgleich.tag_von == h }}>{{ '%02d' % h }}:00 Uhr</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Arbeitstag bis</label>
+                <select name="abgleich_tag_bis">
+                    {% for h in range(1, 25) %}
+                    <option value="{{ h }}" {{ 'selected' if abgleich.tag_bis == h }}>{{ '%02d' % h }}:00 Uhr</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </details>
+
+    <details class="einstell-block">
         <summary>Mail-Eingang für Kontaktvorschläge</summary>
         <p class="empty" style="padding:0 0 0.5rem">
             Postfach, an das Mitarbeitende von unterwegs eine vCard oder Name/Telefon/Mail als Text schicken.

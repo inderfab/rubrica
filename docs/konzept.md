@@ -166,6 +166,11 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
   beim Start der Menüleisten-App nachgetragen (`menubar/radicale_conf.py`, idempotent, ein ausdrücklich gesetzter
   Wert bleibt). Gemessen: 0,275 s auf 3 ms je Request. Die Abfrage je Kontakt selbst bleibt bewusst bestehen
   (nach dem Cache ca. 1,5 % Last); eine einzelne Sammelabfrage (REPORT) wäre die weiterführende Optimierung.
+- **Einstellbarer Abgleich-Takt (2026-10-26, v1.35.0):** der Hintergrund-Abgleich mit Kontakte.app lief fest alle
+  5 Minuten rund um die Uhr. Jetzt unter Einstellungen → „Abgleich mit Kontakte.app“ zweistufig: Arbeitstag
+  (Vorgabe 07:00–18:00, Abstand 5/10/30 Minuten, Vorgabe 10) und Nacht (nicht abgleichen / 1 Stunde / 30 Minuten,
+  Vorgabe 1 Stunde). Der Thread in `web/main.py` tickt minütlich und fragt `kontakte_app_intake.abgleich_faellig`;
+  die Erinnerungsmails behalten ihren festen 5-Minuten-Takt, der Mail-Eingang den Tagesrhythmus.
 
 ### 5.3 Datenablage
 - Konfiguration und SQLite-DB liegen unter `~/Library/Application Support/Rubrica/` (analog zum Archivio-Vorgehen, Pfad steuerbar über `RUBRICA_DATA_DIR`).

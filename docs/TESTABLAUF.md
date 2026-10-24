@@ -22,7 +22,7 @@ ab 1.33.1 (Zentralennummer bei einer/einem Mitarbeitenden statt nur bei einem ei
 namenlosen Firmenkontakt). B20 und G19 neu ab 1.34.0 (Telefonnummern-Liste im
 Kontaktformular in fester Reihenfolge statt Einfügereihenfolge; CSV hat jetzt eine
 eigene Spalte „Telefon Allgemein", damit eine „Zentrale"-Nummer nicht mehr zusammen
-mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). Offene Befunde siehe unten.
+mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). A8 und A9 neu ab 1.35.0 (Abgleich-Takt mit Kontakte.app einstellbar, tags/nachts getrennt). Offene Befunde siehe unten.
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -54,6 +54,8 @@ synchronisieren** urteilen.
 | A5 | ✅ | Menüleisten-Symbol anklicken | Web-Oberfläche und CardDAV zeigen beide grün | |
 | A6 | ⬜ | Nach dem Update auf 1.34.1: im Terminal `ps -o %cpu,time -p $(pgrep -f "radicale --config")` ausführen, nach ein paar Minuten nochmals | Der Radicale-Prozess liegt dauerhaft im einstelligen Prozentbereich (vorher ~50 % im Mittel, zeitweise ~100 %) | neu ab 1.34.1 |
 | A7 | ⬜ | In `~/Library/Application Support/Rubrica/radicale.conf` unter `[auth]` nachsehen | Zeile `cache_logins = True` steht dort (vom Update nachgetragen) | neu ab 1.34.1 |
+| A8 | ⬜ | Einstellungen → **Abgleich mit Kontakte.app** öffnen | Arbeitstag alle 10 Minuten, Nacht 1 Stunde, 07:00 bis 18:00 voreingestellt; jede Änderung zeigt „Gespeichert.“ | neu ab 1.35.0 |
+| A9 | ⬜ | Nacht auf „nicht abgleichen“ stellen; abends in Kontakte.app einen Kontakt anlegen, am nächsten Morgen nachsehen | Der Vorschlag erscheint erst nach 07:00 (nachts nicht); „Jetzt prüfen“ geht zu jeder Zeit | neu ab 1.35.0 |
 
 ---
 

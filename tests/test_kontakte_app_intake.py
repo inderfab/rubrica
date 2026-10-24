@@ -439,7 +439,7 @@ def test_hintergrund_takt_ist_getrennt():
     """Kontakte.app haengt lokal an Radicale und wird engmaschig geprueft; der
     Mail-Eingang ist ein fremdes IMAP-Postfach und bleibt im Tagesrhythmus."""
     from web import main
-    assert main._KONTAKTE_APP_INTERVALL == 5 * 60
+    assert main._ERINNERUNG_INTERVALL == 5 * 60
     assert main._MAIL_INTERVALL == 24 * 60 * 60
 
 
