@@ -76,6 +76,8 @@
 .res.on { background: #e9e9e9; }
 
 @media print {
+  /* Boxfarben auch ohne aktivierte Option «Hintergrundgrafiken» drucken */
+  #org, #org * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A4 landscape; margin: 10mm; }
   .global-sidebar, .org-bar, #tray, #panel { display: none !important; }
   .app-shell { display: block !important; }

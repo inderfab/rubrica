@@ -470,7 +470,7 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
   Seitenaufruf neu berechnet wie `archivio_konfiguriert`) - zeigt die Anzahl offener Vorschläge, damit man
   sie nicht erst auf der Vorschläge-Seite selbst sieht.
 
-### 5.12 Organigramm (Export-Seite, ab v1.36.0)
+### 5.12 Organigramm (Export-Seite, ab v1.36.0; Druckfarben ab v1.36.1)
 
 Auf `/export` steht unter den Export-Boxen eine Box «Organigramm». Der oben gewählte Ordner gilt dafür (Button erst aktiv, wenn ein Ordner gewählt ist). Der Button öffnet `/export/organigramm/<ordner_id>`: Projektorganisation nach SIA 1001/1 (Vorlage C8), Namen statt Rollenbezeichnungen, Schrift Basis Grotesk. Ausgabe als PDF über «PDF / Drucken» (Browser-Druckdialog, A4 quer).
 
