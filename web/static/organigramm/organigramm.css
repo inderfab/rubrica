@@ -1,0 +1,84 @@
+/* Organigramm nach SIA 1001/1: feste Bühne 1090 px, skaliert auf die verfügbare Breite. Schrift: Basis Grotesk (Corporate Design). */
+@font-face { font-family: 'Basis Grotesk'; font-weight: 400; src: url('fonts/basis-grotesque-regular-pro.otf') format('opentype'); }
+@font-face { font-family: 'Basis Grotesk'; font-weight: 500; src: url('fonts/basis-grotesque-medium-pro.otf') format('opentype'); }
+@font-face { font-family: 'Basis Grotesk'; font-weight: 700; src: url('fonts/basis-grotesque-medium-pro.otf') format('opentype'); }
+
+#org {
+  --ink: #111; --box-ag: #bcbcbc; --box-arch: #a4a4a4; --box: #b2b2b2; --grey: #8c8c8c; --grey-text: #6f6f6f;
+  --org-font: 'Basis Grotesk', Arial, Helvetica, sans-serif;
+}
+#org .org-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+#org .org-bar h1 { margin: 0; font-size: 1.3rem; }
+#org .org-zurueck { color: inherit; text-decoration: none; opacity: .7; }
+#org .org-status { color: var(--grey-text); font-size: 13px; margin-left: auto; }
+#org .org-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+#org .org-opts label { display: inline-flex; align-items: center; gap: 5px; }
+#org .lbl { color: var(--grey-text); }
+#org select { font: inherit; padding: 6px 8px; }
+
+#tray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; margin-bottom: 14px; border: 1px dashed #bbb; border-radius: 6px; min-height: 44px; }
+#tray .none { color: var(--grey-text); font-size: 13px; }
+#tray.over { background: #f0f0f0; border-color: #111; }
+.tchip { display: inline-block; padding: 4px 10px; background: #e6e6e6; border-radius: 14px; cursor: grab; font-size: 14px; user-select: none; }
+.tchip small { color: var(--grey-text); }
+
+#viewport { width: 100%; overflow: hidden; position: relative; }
+#stage { position: relative; width: 1090px; transform-origin: 0 0; font-family: var(--org-font); color: var(--ink); }
+#lines { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; overflow: visible; }
+#lines text { font-family: var(--org-font); font-size: 24px; }
+#cap { position: absolute; left: 806px; top: 0; font-size: 14px; color: var(--grey-text); line-height: 1.4; z-index: 0; }
+
+#stage .box {
+  position: absolute; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  text-align: center; min-height: 50px; padding: 10px 14px; border-radius: 4px;
+  background: var(--box); font-size: 22px; line-height: 1.2; cursor: pointer;
+}
+#stage .box:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+#b-auftraggeber { background: var(--box-ag) !important; }
+#b-architekt { background: var(--box-arch) !important; }
+.box .ph { white-space: pre-line; font-size: 24px; }
+.box .rl { font-size: 13px; letter-spacing: 0.02em; color: #333; margin-bottom: 4px; }
+.pp { padding: 2px 6px; border-radius: 3px; cursor: grab; position: relative; }
+.pp .nm { font-size: 22px; }
+.pp .fu { font-size: 14px; color: #444; margin-top: 1px; }
+.box .fi, .asg .fi { font-size: 15px; color: #2f2f2f; margin: 1px 0 8px; }
+.box .fi:last-child { margin-bottom: 0; }
+.pp.dragging { opacity: .35; }
+.pp.drop-before::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 3px; background: #111; border-radius: 2px; }
+.dz.drop-end { box-shadow: inset 0 -4px 0 #111; }
+.dz.over { filter: brightness(.93); }
+
+#ausf { position: absolute; z-index: 1; border: 2px dashed var(--grey); border-radius: 22px; color: var(--grey); padding: 50px 12px 24px; text-align: center; font-size: 24px; line-height: 1.15; }
+#ausf .mm { margin-bottom: 30px; }
+.model { width: 100%; color: var(--grey); font-size: 24px; line-height: 1.1; padding: 10px 6px; border-radius: 10px; cursor: pointer; margin-bottom: 30px; }
+.model:hover { background: rgba(0,0,0,0.05); }
+.model .lab { white-space: pre-line; }
+.model .asg { margin-top: 10px; font-size: 20px; color: #555; }
+.model .asg .pp .nm { font-size: 20px; }
+
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100%); z-index: 20; background: #fff; border-left: 1px solid #bdbdbd; box-shadow: -8px 0 24px rgba(0,0,0,.12); display: flex; flex-direction: column; font-size: 14px; }
+#panel[hidden] { display: none; }
+#panel header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #ddd; }
+#panel h2 { margin: 0; font-size: 18px; }
+#panel .body { overflow-y: auto; padding: 14px 16px 20px; flex: 1; min-height: 0; }
+#panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--grey-text); margin: 18px 0 8px; font-weight: 500; }
+#panel h3:first-child { margin-top: 0; }
+.chip { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #bdbdbd; border-radius: 3px; margin-bottom: 6px; }
+.chip span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chip small { color: var(--grey-text); }
+.chip button { background: transparent; color: #111; border: 0; font-size: 18px; line-height: 1; padding: 0 5px; cursor: pointer; }
+.empty { color: var(--grey-text); font-size: 13px; padding: 4px 0; }
+#q { width: 100%; padding: 9px 10px; margin-bottom: 8px; }
+.res { display: block; width: 100%; text-align: left; font: inherit; background: #fff; color: #111; border: 0; border-bottom: 1px solid #ddd; border-radius: 0; padding: 8px 6px; cursor: pointer; }
+.res:hover { background: #f3f3f3; }
+.res .t { display: flex; justify-content: space-between; gap: 8px; }
+.res .s { color: var(--grey-text); font-size: 12.5px; }
+.res.on { background: #e9e9e9; }
+
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  .global-sidebar, .org-bar, #tray, #panel { display: none !important; }
+  .app-shell { display: block !important; }
+  .app-content { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .pp.dragging { opacity: 1; }
+}

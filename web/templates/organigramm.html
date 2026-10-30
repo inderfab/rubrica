@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Organigramm {{ projekt.name }} – Rubrica{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/organigramm/organigramm.css?v={{ app_version }}">
+<div id="org" data-projekt-id="{{ projekt.id }}" data-projekt-name="{{ projekt.name }}">
+  <div class="org-bar">
+    <a href="/export" class="org-zurueck">← Export</a>
+    <h1>Organigramm {{ projekt.name }}</h1>
+    <div class="org-status" id="status" role="status" aria-live="polite"></div>
+  </div>
+  <div class="org-bar org-bar2">
+    <div class="org-opts" role="group" aria-label="Anzeige in den Boxen">
+      <span class="lbl">Anzeige:</span>
+      <label><input type="checkbox" id="showRole"> Rolle</label>
+      <label><input type="checkbox" id="showFirma"> Firma</label>
+      <label><input type="checkbox" id="showFunktion"> Funktion</label>
+    </div>
+    <select id="addRole" aria-label="Rolle hinzufügen"></select>
+    <button class="secondary" id="reassign" type="button">Aus Funktionen neu zuordnen</button>
+    <button id="printBtn" type="button">PDF / Drucken</button>
+  </div>
+
+  <div id="tray" class="dz" data-k="tray">
+    <span class="lbl">Im Ordner, nicht im Organigramm:</span>
+    <span id="trayItems"></span>
+  </div>
+
+  <div id="viewport">
+    <div id="stage">
+      <svg id="lines" width="1090" height="760"></svg>
+      <div id="cap"></div>
+    </div>
+  </div>
+
+  <aside id="panel" hidden aria-label="Zuordnung bearbeiten">
+    <header><h2 id="pTitle">Rolle</h2><button id="pClose" type="button">Fertig</button></header>
+    <div class="body">
+      <h3>Zugeordnet (Reihenfolge = Reihenfolge in der Box)</h3>
+      <div id="pAssigned"></div>
+      <h3>Kontakt aus dem Adressbuch hinzufügen</h3>
+      <input type="text" id="q" placeholder="Name oder Firma suchen (gesamtes Adressbuch)" autocomplete="off">
+      <div id="pResults"></div>
+      <h3 id="pBoxH">Box</h3>
+      <button class="danger" id="pRemoveBox" type="button">Box entfernen</button>
+    </div>
+  </aside>
+</div>
+<script src="/static/organigramm/config.js?v={{ app_version }}"></script>
+<script src="/static/organigramm/organigramm.js?v={{ app_version }}"></script>
+{% endblock %}

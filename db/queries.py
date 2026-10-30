@@ -1245,3 +1245,71 @@ def loesche_angabe(conn: sqlite3.Connection, feld: str, eintrag_id: int) -> "int
     with conn:
         conn.execute(f"DELETE FROM {tabelle} WHERE id = ?", (eintrag_id,))
     return row["kontakt_id"]
+
+
+
+# --- Organigramm (Export-Seite) -------------------------------------------------
+# Nur Kontakte aus dem Adressbuch (Nutzer-Vorgabe): der Organigramm-Stand referenziert
+# ausschliesslich Kontakt-IDs. Liefert bewusst nur die fuers Organigramm noetigen
+# Felder - keine Notizen, keine privaten Telefon-/E-Mail-/Adressangaben.
+
+def _organigramm_kontakt(conn: sqlite3.Connection, row: sqlite3.Row, projekt_id: int) -> dict:
+    # Projektspezifische Funktion/Rolle-Paare haben Vorrang, sonst die Voreinstellung.
+    paare = [dict(r) for r in conn.execute(
+        "SELECT funktion, rolle FROM kontakt_funktionen WHERE kontakt_id = ? AND projekt_id = ? ORDER BY id",
+        (row["id"], projekt_id))]
+    if not paare:
+        paare = [dict(r) for r in conn.execute(
+            "SELECT funktion, rolle FROM kontakt_funktionen WHERE kontakt_id = ? AND projekt_id IS NULL ORDER BY id",
+            (row["id"],))]
+    return {"id": row["id"], "vorname": row["vorname"], "nachname": row["nachname"],
+            "firma": row["firma"], "funktionen": paare}
+
+
+def organigramm_projekt_kontakte(conn: sqlite3.Connection, projekt_id: int) -> list[dict]:
+    rows = conn.execute(
+        """SELECT DISTINCT k.id, k.vorname, k.nachname, k.firma FROM kontakte k
+           JOIN kontakte_projekte kp ON kp.kontakt_id = k.id
+           WHERE kp.projekt_id = ? ORDER BY k.nachname, k.vorname""", (projekt_id,)).fetchall()
+    return [_organigramm_kontakt(conn, r, projekt_id) for r in rows]
+
+
+def organigramm_kontakte_nach_ids(conn: sqlite3.Connection, ids: list[int], projekt_id: int) -> list[dict]:
+    ids = [int(i) for i in ids]
+    if not ids:
+        return []
+    rows = conn.execute(
+        "SELECT id, vorname, nachname, firma FROM kontakte WHERE id IN (%s)" % ",".join("?" * len(ids)),
+        ids).fetchall()
+    return [_organigramm_kontakt(conn, r, projekt_id) for r in rows]
+
+
+def organigramm_suche(conn: sqlite3.Connection, suche: str, projekt_id: int, limit: int = 30) -> list[dict]:
+    where, params = [], []
+    for wort in suche.split():
+        where.append("(vorname LIKE ? OR nachname LIKE ? OR firma LIKE ?)")
+        params.extend([f"%{wort}%"] * 3)
+    sql = "SELECT id, vorname, nachname, firma FROM kontakte"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY nachname, vorname LIMIT ?"
+    rows = conn.execute(sql, params + [limit]).fetchall()
+    return [_organigramm_kontakt(conn, r, projekt_id) for r in rows]
+
+
+def get_organigramm(conn: sqlite3.Connection, projekt_id: int) -> "dict | None":
+    row = conn.execute("SELECT daten FROM organigramme WHERE projekt_id = ?", (projekt_id,)).fetchone()
+    if row is None:
+        return None
+    try:
+        return json.loads(row["daten"])
+    except ValueError:
+        return None
+
+
+def save_organigramm(conn: sqlite3.Connection, projekt_id: int, daten: dict) -> None:
+    with conn:
+        conn.execute(
+            """INSERT INTO organigramme (projekt_id, daten, geaendert) VALUES (?, ?, ?)
+               ON CONFLICT(projekt_id) DO UPDATE SET daten = excluded.daten, geaendert = excluded.geaendert""",
+            (projekt_id, json.dumps(daten, ensure_ascii=False), _now()))

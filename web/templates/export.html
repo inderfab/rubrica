@@ -14,17 +14,18 @@
 {% endif %}
 
 <div class="formular-schmal">
-<form method="post" action="/export">
-    <div class="field">
-        <label>Ordner</label>
-        <select name="ordner_id">
-            <option value="">Alle Kontakte</option>
-            {% for o in ordner %}
-            <option value="{{ o.id }}">{{ o.name }}</option>
-            {% endfor %}
-        </select>
-    </div>
+<div class="field">
+    <label for="ordnerwahl">Ordner</label>
+    {# Gilt fuer den Export darunter UND fuer das Organigramm (form-Attribut statt Verschachtelung). #}
+    <select id="ordnerwahl" name="ordner_id" form="exportform">
+        <option value="">Alle Kontakte</option>
+        {% for o in ordner %}
+        <option value="{{ o.id }}">{{ o.name }}</option>
+        {% endfor %}
+    </select>
+</div>
 
+<form id="exportform" method="post" action="/export">
     <fieldset>
         <legend>Format(e)</legend>
         <label style="display:inline-block; margin-right: 1rem;">
@@ -95,5 +96,27 @@
         <button type="submit">Speichern</button>
     </form>
 </div>
+<div class="einstell-block" style="margin-top:1.2rem">
+    <div class="einstell-titel">Organigramm</div>
+    <p class="empty" style="padding:0 0 0.5rem">
+        Projektorganisation des oben gewählten Ordners (nach SIA 1001/1) gestalten und als PDF drucken.
+        Es werden nur Kontakte aus dem Adressbuch verwendet.
+    </p>
+    <a id="organigramm-link" class="btn" href="#" aria-disabled="true">Organigramm</a>
+    <span id="organigramm-hinweis" class="empty" style="padding-left:0.6rem">Bitte oben einen Ordner wählen.</span>
+</div>
+<script>
+(function () {
+    var sel = document.getElementById('ordnerwahl'), a = document.getElementById('organigramm-link'), h = document.getElementById('organigramm-hinweis');
+    function sync() {
+        var id = sel.value;
+        a.setAttribute('aria-disabled', id ? 'false' : 'true');
+        a.style.opacity = id ? '' : '0.45'; a.style.pointerEvents = id ? '' : 'none';
+        a.href = id ? '/export/organigramm/' + encodeURIComponent(id) : '#';
+        h.style.display = id ? 'none' : '';
+    }
+    sel.addEventListener('change', sync); sync();
+})();
+</script>
 </div>
 {% endblock %}

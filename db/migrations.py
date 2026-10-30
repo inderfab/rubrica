@@ -196,6 +196,20 @@ _MIGRATIONS: list[tuple[str, str]] = [
             ON kontakt_funktionen(kontakt_id, projekt_id);
         """,
     ),
+    (
+        "2026-10-30_organigramme",
+        """
+        -- Organigramm je Ordner/Projekt (Export-Seite, Button «Organigramm»): der Stand
+        -- (Zuordnung Kontakt -> Box inkl. Reihenfolge, Anzeige-Optionen, sichtbare Boxen)
+        -- liegt als JSON in "daten"; Kontakte werden nur ueber ihre ID referenziert,
+        -- es gibt bewusst keine Freitext-Personen ausserhalb des Adressbuchs.
+        CREATE TABLE IF NOT EXISTS organigramme (
+            projekt_id INTEGER PRIMARY KEY REFERENCES projekte(id) ON DELETE CASCADE,
+            daten      TEXT NOT NULL DEFAULT '{}',
+            geaendert  TEXT NOT NULL DEFAULT ''
+        );
+        """,
+    ),
 ]
 
 

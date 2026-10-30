@@ -19,3 +19,6 @@ docs/CHANGELOG-INTERN.md
 
 # Arbeitsdateien/Notizen, die versehentlich im Repo landen koennten
 cgpt-debug.rtfd/
+
+# Lizenzierte Hausschrift (Basis Grotesk) - Repository ist oeffentlich, Schriftdateien nur lokal
+web/static/organigramm/fonts/*.otf

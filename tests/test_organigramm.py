@@ -1,0 +1,82 @@
+from fastapi.testclient import TestClient
+
+from db import queries
+from web.main import app
+
+
+def _kontakt(conn, projekt_id, vorname, nachname, firma, funktion="", rolle="", notizen=""):
+    kid = queries.create_kontakt(conn, {"vorname": vorname, "nachname": nachname, "firma": firma,
+                                         "notizen": notizen, "funktionen": [{"funktion": funktion, "rolle": rolle}] if funktion else []})
+    with conn:
+        conn.execute("INSERT INTO kontakte_projekte (kontakt_id, projekt_id) VALUES (?, ?)", (kid, projekt_id))
+    return kid
+
+
+def test_export_seite_hat_organigramm_box(tmp_db):
+    r = TestClient(app).get("/export")
+    assert r.status_code == 200
+    assert "organigramm-link" in r.text
+
+
+def test_organigramm_seite_und_unbekannter_ordner(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    c = TestClient(app)
+    assert "Organigramm Testprojekt" in c.get(f"/export/organigramm/{pid}").text
+    assert c.get("/export/organigramm/9999", follow_redirects=False).status_code == 303
+    assert c.get("/export/organigramm/9999/daten").status_code == 404
+
+
+def test_daten_enthalten_nur_organigramm_felder(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    _kontakt(tmp_db, pid, "Anna", "Muster", "Muster Architekten AG", "291 Architekt/in", "Projektleiterin", notizen="PRIVAT")
+    d = TestClient(app).get(f"/export/organigramm/{pid}/daten").json()
+    assert d["stand"] is None
+    k = d["kontakte"][0]
+    assert k["nachname"] == "Muster" and k["im_projekt"] is True
+    assert k["funktionen"] == [{"funktion": "291 Architekt/in", "rolle": "Projektleiterin"}]
+    assert "PRIVAT" not in str(d)
+
+
+def test_speichern_und_laden_mit_reihenfolge(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    a = _kontakt(tmp_db, pid, "Anna", "Muster", "Muster AG")
+    b = _kontakt(tmp_db, pid, "Beat", "Beispiel", "Muster AG")
+    stand = {"v": 1, "zuordnung": {"architekt": [b, a]}, "boxen": ["bauingenieur"],
+             "anzeige": {"role": False, "firma": True, "funktion": True}}
+    c = TestClient(app)
+    assert c.put(f"/export/organigramm/{pid}/daten", json=stand).json() == {"ok": True}
+    geladen = c.get(f"/export/organigramm/{pid}/daten").json()["stand"]
+    assert geladen["zuordnung"]["architekt"] == [b, a]
+    assert geladen["anzeige"]["funktion"] is True
+
+
+def test_ungueltige_daten_werden_abgelehnt(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    c = TestClient(app)
+    base = {"zuordnung": {}, "boxen": [], "anzeige": {}}
+    for schlecht in (
+        {**base, "zuordnung": {"architekt": ["x"]}},          # Freitext statt Kontakt-ID
+        {**base, "zuordnung": {"../x": [1]}},                  # ungueltiger Schluessel
+        {**base, "zuordnung": []},
+        [],
+    ):
+        assert c.put(f"/export/organigramm/{pid}/daten", json=schlecht).status_code == 400
+    assert c.put("/export/organigramm/9999/daten", json=base).status_code == 404
+
+
+def test_geloeschter_kontakt_bleibt_nicht_im_organigramm(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    a = _kontakt(tmp_db, pid, "Anna", "Weg", "X AG")
+    c = TestClient(app)
+    c.put(f"/export/organigramm/{pid}/daten", json={"zuordnung": {"architekt": [a, 4242]}, "boxen": [], "anzeige": {}})
+    with tmp_db:
+        tmp_db.execute("DELETE FROM kontakte WHERE id = ?", (a,))
+    d = c.get(f"/export/organigramm/{pid}/daten").json()
+    assert d["kontakte"] == []
+
+
+def test_suche_findet_kontakte_ausserhalb_des_ordners(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    queries.create_kontakt(tmp_db, {"vorname": "Dora", "nachname": "Test", "firma": "SUR SCHNEIDER AG"})
+    r = TestClient(app).get(f"/export/organigramm/{pid}/suche", params={"q": "test"}).json()
+    assert [k["nachname"] for k in r["kontakte"]] == ["Test"]

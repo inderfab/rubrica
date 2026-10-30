@@ -1,0 +1,118 @@
+"""Organigramm je Ordner (Export-Seite -> Button «Organigramm»): Seite zum Gestalten und als PDF
+Drucken, plus kleine JSON-Schnittstelle fuer Daten, Autosave und Kontaktsuche. Es werden nur
+Kontakte aus dem Adressbuch verwendet - der gespeicherte Stand referenziert Kontakt-IDs."""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+
+from db import queries
+from db.connection import get_connection
+from web.shared import templates
+
+router = APIRouter()
+
+_SCHLUESSEL = re.compile(r"^[a-z0-9_]{1,40}$")
+_ANZEIGE = ("role", "name", "firma", "funktion")
+MAX_BYTES = 200_000
+
+
+def _projekt(conn, projekt_id: int) -> Optional[dict]:
+    row = conn.execute("SELECT id, name FROM projekte WHERE id = ?", (projekt_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def _bereinige(daten: object) -> Optional[dict]:
+    """Prueft/normalisiert den vom Browser gesendeten Stand; None bei ungueltiger Form."""
+    if not isinstance(daten, dict):
+        return None
+    zuordnung = daten.get("zuordnung")
+    boxen = daten.get("boxen")
+    anzeige = daten.get("anzeige")
+    if not isinstance(zuordnung, dict) or not isinstance(boxen, list) or not isinstance(anzeige, dict):
+        return None
+    sauber_z = {}
+    for k, ids in zuordnung.items():
+        if not isinstance(k, str) or not _SCHLUESSEL.match(k) or not isinstance(ids, list):
+            return None
+        pruefe = []
+        for i in ids:
+            if isinstance(i, bool) or not isinstance(i, int):
+                return None
+            if i not in pruefe:
+                pruefe.append(i)
+        sauber_z[k] = pruefe
+    sauber_b = [b for b in boxen if isinstance(b, str) and _SCHLUESSEL.match(b)]
+    sauber_a = {k: bool(anzeige.get(k)) for k in _ANZEIGE}
+    return {"v": 1, "zuordnung": sauber_z, "boxen": sauber_b, "anzeige": sauber_a}
+
+
+@router.get("/export/organigramm/{projekt_id}")
+def organigramm_seite(request: Request, projekt_id: int):
+    conn = get_connection()
+    try:
+        projekt = _projekt(conn, projekt_id)
+    finally:
+        conn.close()
+    if projekt is None:
+        return RedirectResponse(url="/export", status_code=303)
+    return templates.TemplateResponse("organigramm.html", {"request": request, "projekt": projekt})
+
+
+@router.get("/export/organigramm/{projekt_id}/daten")
+def organigramm_daten(projekt_id: int):
+    conn = get_connection()
+    try:
+        projekt = _projekt(conn, projekt_id)
+        if projekt is None:
+            return JSONResponse({"fehler": "Ordner nicht gefunden"}, status_code=404)
+        stand = queries.get_organigramm(conn, projekt_id)
+        kontakte = queries.organigramm_projekt_kontakte(conn, projekt_id)
+        bekannt = {k["id"] for k in kontakte}
+        # Zugeordnete Kontakte, die nicht (mehr) im Ordner sind, bleiben sichtbar, solange sie
+        # im Adressbuch existieren; geloeschte Kontakte fallen hier stillschweigend weg.
+        extra = []
+        if stand:
+            extra = [i for ids in stand.get("zuordnung", {}).values() for i in ids if i not in bekannt]
+        kontakte += queries.organigramm_kontakte_nach_ids(conn, sorted(set(extra)), projekt_id)
+    finally:
+        conn.close()
+    for k in kontakte:
+        k["im_projekt"] = k["id"] in bekannt
+    return {"projekt": projekt, "stand": stand, "kontakte": kontakte}
+
+
+@router.put("/export/organigramm/{projekt_id}/daten")
+async def organigramm_speichern(request: Request, projekt_id: int):
+    body = await request.body()
+    if len(body) > MAX_BYTES:
+        return JSONResponse({"fehler": "Zu gross"}, status_code=413)
+    try:
+        import json
+        daten = _bereinige(json.loads(body))
+    except ValueError:
+        daten = None
+    if daten is None:
+        return JSONResponse({"fehler": "Ungueltige Daten"}, status_code=400)
+    conn = get_connection()
+    try:
+        if _projekt(conn, projekt_id) is None:
+            return JSONResponse({"fehler": "Ordner nicht gefunden"}, status_code=404)
+        queries.save_organigramm(conn, projekt_id, daten)
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@router.get("/export/organigramm/{projekt_id}/suche")
+def organigramm_suche(projekt_id: int, q: str = ""):
+    conn = get_connection()
+    try:
+        if _projekt(conn, projekt_id) is None:
+            return JSONResponse({"fehler": "Ordner nicht gefunden"}, status_code=404)
+        return {"kontakte": queries.organigramm_suche(conn, q.strip(), projekt_id)}
+    finally:
+        conn.close()

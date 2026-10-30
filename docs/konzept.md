@@ -470,6 +470,19 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
   Seitenaufruf neu berechnet wie `archivio_konfiguriert`) - zeigt die Anzahl offener Vorschläge, damit man
   sie nicht erst auf der Vorschläge-Seite selbst sieht.
 
+### 5.12 Organigramm (Export-Seite, ab v1.36.0)
+
+Auf `/export` steht unter den Export-Boxen eine Box «Organigramm». Der oben gewählte Ordner gilt dafür (Button erst aktiv, wenn ein Ordner gewählt ist). Der Button öffnet `/export/organigramm/<ordner_id>`: Projektorganisation nach SIA 1001/1 (Vorlage C8), Namen statt Rollenbezeichnungen, Schrift Basis Grotesk. Ausgabe als PDF über «PDF / Drucken» (Browser-Druckdialog, A4 quer).
+
+- **Nur Adressbuch-Kontakte:** Der Stand referenziert ausschliesslich Kontakt-IDs. Keine manuellen Freitext-Personen. Suche im Panel einer Box durchsucht das gesamte Adressbuch; gelöschte Kontakte fallen beim Laden weg.
+- **Zuordnung:** Beim ersten Öffnen wird anhand der Funktion/Rolle-Paare vorbelegt (Regeln in `web/static/organigramm/config.js`, projektspezifische Paare haben Vorrang vor der Voreinstellung). Danach gilt die manuelle Zuordnung per **Drag & Drop**: Person zwischen Boxen verschieben (Alt = kopieren), Reihenfolge innerhalb einer Box ändern, aus der Ablage «Im Ordner, nicht im Organigramm» in eine Box ziehen oder zurück in die Ablage, um sie zu entfernen. Reine Firmeneinträge werden nur vorbelegt, wenn die Firma sonst niemanden im Ordner hat.
+- **Boxen:** Standard-Planerboxen plus nach Bedarf Bauleiter, Landschaft, Geometer, Geologe, Brandschutz, Akustik, Fassade, Spezialisten (Select «Rolle hinzufügen», im Panel «Box entfernen»).
+- **Anzeige:** Rolle / Firma / Funktion (= Rolle des Paares) einzeln schaltbar.
+- **Autosave:** Jede Änderung wird nach ca. 0,5 s per `PUT /export/organigramm/<id>/daten` in die Tabelle `organigramme` (`projekt_id`, `daten` als JSON, `geaendert`) geschrieben. Der Server validiert die Form (nur Ganzzahl-IDs, Schlüssel `[a-z0-9_]`, max. 200 kB).
+- **Datenschutz:** Die Schnittstelle liefert nur id, Vor-/Nachname, Firma und Funktion/Rolle-Paare, nie Notizen oder Privatangaben.
+- **Schrift:** Basis Grotesk liegt nur lokal in `web/static/organigramm/fonts/` (per `.gitignore` ausgenommen, das Repository ist öffentlich); ohne die Dateien greift Arial. Vor `scripts/build-pkg.sh` müssen sie vorhanden sein.
+- Code: `web/organigramm.py`, `web/templates/organigramm.html`, `web/static/organigramm/`, Abfragen `queries.organigramm_*`, Tests `tests/test_organigramm.py`.
+
 ## 6. Vorgeschlagener Tech-Stack
 
 | Bereich | Empfehlung | Begründung |
