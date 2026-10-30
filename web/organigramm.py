@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from db import queries
 from db.connection import get_connection
+from sync import radicale
 from web.shared import templates
 
 router = APIRouter()
@@ -116,3 +117,54 @@ def organigramm_suche(projekt_id: int, q: str = ""):
         return {"kontakte": queries.organigramm_suche(conn, q.strip(), projekt_id)}
     finally:
         conn.close()
+
+
+def _paare(daten: object) -> Optional[list]:
+    if not isinstance(daten, dict) or not isinstance(daten.get("funktionen", []), list):
+        return None
+    paare = []
+    for f in daten.get("funktionen", []):
+        if not isinstance(f, dict) or not isinstance(f.get("funktion", ""), str) or not isinstance(f.get("rolle", ""), str):
+            return None
+        paare.append({"funktion": f.get("funktion", "")[:120], "rolle": f.get("rolle", "")[:120]})
+    return paare[:10]
+
+
+@router.put("/export/organigramm/{projekt_id}/kontakt/{kontakt_id}/funktionen")
+async def organigramm_funktionen_setzen(request: Request, projekt_id: int, kontakt_id: int):
+    """Funktion/Rolle eines Kontakts nur fuer dieses Projekt setzen (leere Liste = zurueck zur Voreinstellung)."""
+    try:
+        paare = _paare(await request.json())
+    except ValueError:
+        paare = None
+    if paare is None:
+        return JSONResponse({"fehler": "Ungueltige Daten"}, status_code=400)
+    conn = get_connection()
+    try:
+        if _projekt(conn, projekt_id) is None:
+            return JSONResponse({"fehler": "Ordner nicht gefunden"}, status_code=404)
+        kontakt = queries.set_projekt_funktionen(conn, kontakt_id, projekt_id, paare)
+    finally:
+        conn.close()
+    if kontakt is None:
+        return JSONResponse({"fehler": "Kontakt nicht gefunden"}, status_code=404)
+    return kontakt
+
+
+@router.post("/export/organigramm/{projekt_id}/mitglied/{kontakt_id}")
+def organigramm_mitglied_hinzufuegen(projekt_id: int, kontakt_id: int):
+    """Ein ueber das Organigramm hinzugefuegter Adressbuch-Kontakt wird automatisch auch Mitglied
+    des Ordners (inkl. Abgleich der Ordner-Gruppe mit Kontakte.app, wie beim Bearbeiten eines Kontakts)."""
+    conn = get_connection()
+    try:
+        if _projekt(conn, projekt_id) is None:
+            return JSONResponse({"fehler": "Ordner nicht gefunden"}, status_code=404)
+        if conn.execute("SELECT 1 FROM kontakte WHERE id = ?", (kontakt_id,)).fetchone() is None:
+            return JSONResponse({"fehler": "Kontakt nicht gefunden"}, status_code=404)
+        with conn:
+            conn.execute("INSERT OR IGNORE INTO kontakte_projekte (kontakt_id, projekt_id) VALUES (?, ?)",
+                         (kontakt_id, projekt_id))
+        radicale.push_projekt(conn, projekt_id)
+    finally:
+        conn.close()
+    return {"ok": True}

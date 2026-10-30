@@ -1258,12 +1258,13 @@ def _organigramm_kontakt(conn: sqlite3.Connection, row: sqlite3.Row, projekt_id:
     paare = [dict(r) for r in conn.execute(
         "SELECT funktion, rolle FROM kontakt_funktionen WHERE kontakt_id = ? AND projekt_id = ? ORDER BY id",
         (row["id"], projekt_id))]
+    projekt_spezifisch = bool(paare)
     if not paare:
         paare = [dict(r) for r in conn.execute(
             "SELECT funktion, rolle FROM kontakt_funktionen WHERE kontakt_id = ? AND projekt_id IS NULL ORDER BY id",
             (row["id"],))]
     return {"id": row["id"], "vorname": row["vorname"], "nachname": row["nachname"],
-            "firma": row["firma"], "funktionen": paare}
+            "firma": row["firma"], "funktionen": paare, "projekt_spezifisch": projekt_spezifisch}
 
 
 def organigramm_projekt_kontakte(conn: sqlite3.Connection, projekt_id: int) -> list[dict]:
@@ -1313,3 +1314,17 @@ def save_organigramm(conn: sqlite3.Connection, projekt_id: int, daten: dict) -> 
             """INSERT INTO organigramme (projekt_id, daten, geaendert) VALUES (?, ?, ?)
                ON CONFLICT(projekt_id) DO UPDATE SET daten = excluded.daten, geaendert = excluded.geaendert""",
             (projekt_id, json.dumps(daten, ensure_ascii=False), _now()))
+
+
+def set_projekt_funktionen(conn: sqlite3.Connection, kontakt_id: int, projekt_id: int,
+                            funktionen: list[dict]) -> "dict | None":
+    """Setzt die Funktion/Rolle-Paare eines Kontakts nur fuer EIN Projekt (z.B. im einen
+    Projekt Mitarbeiter, im anderen Projektleiter); die Voreinstellung (projekt_id NULL)
+    bleibt unveraendert. Eine leere Liste entfernt die projektspezifische Zuweisung, es gilt
+    dann wieder die Voreinstellung. Gibt den Kontakt im Organigramm-Format zurueck."""
+    row = conn.execute("SELECT id, vorname, nachname, firma FROM kontakte WHERE id = ?", (kontakt_id,)).fetchone()
+    if row is None:
+        return None
+    with conn:
+        _replace_funktionen(conn, kontakt_id, funktionen, projekt_id)
+    return _organigramm_kontakt(conn, row, projekt_id)

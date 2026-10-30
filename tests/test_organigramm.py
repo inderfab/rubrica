@@ -87,3 +87,44 @@ def test_nur_name_und_funktion_sind_pflicht():
     nur_name_und_funktion = {"vorname": "Anna", "nachname": "Muster", "funktionen": [{"funktion": "Architekt/in", "rolle": ""}]}
     assert _validiere_pflichtfelder(nur_name_und_funktion, []) == {}
     assert _validiere_pflichtfelder({"vorname": "Anna", "nachname": "Muster"}, []) == {"kategorie": True}
+
+
+def test_funktion_pro_projekt_ueberschreibt_nur_dieses_projekt(tmp_db):
+    p1 = queries.get_or_create_projekt(tmp_db, "Projekt A")
+    p2 = queries.get_or_create_projekt(tmp_db, "Projekt B")
+    kid = _kontakt(tmp_db, p1, "Anna", "Muster", "Muster AG", "291 Architekt/in", "Mitarbeiterin")
+    with tmp_db:
+        tmp_db.execute("INSERT INTO kontakte_projekte (kontakt_id, projekt_id) VALUES (?, ?)", (kid, p2))
+    c = TestClient(app)
+    r = c.put(f"/export/organigramm/{p2}/kontakt/{kid}/funktionen",
+              json={"funktionen": [{"funktion": "291 Architekt/in", "rolle": "Projektleiterin"}]}).json()
+    assert r["projekt_spezifisch"] is True and r["funktionen"][0]["rolle"] == "Projektleiterin"
+    a = c.get(f"/export/organigramm/{p1}/daten").json()["kontakte"][0]
+    b = c.get(f"/export/organigramm/{p2}/daten").json()["kontakte"][0]
+    assert a["funktionen"][0]["rolle"] == "Mitarbeiterin" and a["projekt_spezifisch"] is False
+    assert b["funktionen"][0]["rolle"] == "Projektleiterin"
+    # Leere Liste -> zurueck zur Voreinstellung
+    r = c.put(f"/export/organigramm/{p2}/kontakt/{kid}/funktionen", json={"funktionen": []}).json()
+    assert r["projekt_spezifisch"] is False and r["funktionen"][0]["rolle"] == "Mitarbeiterin"
+
+
+def test_funktion_pro_projekt_validiert(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Projekt A")
+    kid = _kontakt(tmp_db, pid, "Anna", "Muster", "Muster AG")
+    c = TestClient(app)
+    assert c.put(f"/export/organigramm/{pid}/kontakt/{kid}/funktionen", json={"funktionen": "x"}).status_code == 400
+    assert c.put(f"/export/organigramm/{pid}/kontakt/9999/funktionen", json={"funktionen": []}).status_code == 404
+    assert c.put(f"/export/organigramm/9999/kontakt/{kid}/funktionen", json={"funktionen": []}).status_code == 404
+
+
+def test_mitglied_hinzufuegen_macht_kontakt_zum_ordnermitglied(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Projekt A")
+    kid = queries.create_kontakt(tmp_db, {"vorname": "Neu", "nachname": "Person", "firma": "X AG"})
+    c = TestClient(app)
+    assert c.get(f"/export/organigramm/{pid}/daten").json()["kontakte"] == []
+    assert c.post(f"/export/organigramm/{pid}/mitglied/{kid}").json() == {"ok": True}
+    assert c.post(f"/export/organigramm/{pid}/mitglied/{kid}").json() == {"ok": True}  # idempotent
+    d = c.get(f"/export/organigramm/{pid}/daten").json()["kontakte"]
+    assert [k["id"] for k in d] == [kid] and d[0]["im_projekt"] is True
+    assert c.post(f"/export/organigramm/{pid}/mitglied/9999").status_code == 404
+    assert c.post(f"/export/organigramm/9999/mitglied/{kid}").status_code == 404

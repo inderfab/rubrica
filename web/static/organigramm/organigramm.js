@@ -217,9 +217,9 @@
   });
 
   /* ---------- Panel ---------- */
-  var cur = null, panel = $('#panel'), searchRes = null, searchT = null;
-  function openPanel(k) {
-    cur = k; panel.hidden = false; $('#pTitle').textContent = titel(k); $('#q').value = ''; searchRes = null;
+  var cur = null, panel = $('#panel'), searchRes = null, searchT = null, fnOpen = null;
+  function openPanel(k, personId) {
+    cur = k; fnOpen = personId || null; panel.hidden = false; $('#pTitle').textContent = titel(k); $('#q').value = ''; searchRes = null;
     $('#pBoxH').hidden = $('#pRemoveBox').hidden = !isPlaner(k) || FEST.indexOf(k) >= 0;
     renderPanel();
   }
@@ -230,12 +230,16 @@
     if (!list.length) h = '<div class="empty">Noch niemand zugeordnet.</div>';
     list.forEach(function (id, i) {
       var c = contacts[id]; if (!c) return;
+      var fk = (c.funktionen || []).map(function (p) { return p.funktion + (p.rolle ? ' (' + p.rolle + ')' : ''); }).join(', ');
       h += '<div class="chip"><span>' + esc(nameOf(c) || c.firma) + (nameOf(c) && c.firma ? ' <small>· ' + esc(c.firma) + '</small>' : '') + '</span>' +
+        '<button type="button" data-fn="' + id + '" aria-label="Funktion bearbeiten" title="Funktion/Rolle in diesem Projekt">✎</button>' +
         '<button type="button" data-up="' + i + '" aria-label="Nach oben"' + (i ? '' : ' disabled') + '>↑</button>' +
         '<button type="button" data-down="' + i + '" aria-label="Nach unten"' + (i < list.length - 1 ? '' : ' disabled') + '>↓</button>' +
         '<button type="button" data-rm="' + i + '" aria-label="Entfernen">×</button></div>';
+      h += '<div class="fninfo">' + (fk ? esc(fk) : 'keine Funktion') + (c.projekt_spezifisch ? ' <b>· nur in diesem Projekt</b>' : '') + '</div>';
+      if (fnOpen === id) h += fnEditorHTML(c);
     });
-    $('#pAssigned').innerHTML = h;
+    $('#pAssigned').innerHTML = h + fnListe();
     var q = $('#q').value.trim().toLowerCase(), src;
     if (searchRes) src = searchRes;
     else src = Object.keys(contacts).map(function (i) { return contacts[i]; }).filter(function (c) { return c.im_projekt; });
@@ -257,8 +261,47 @@
       });
     }, 200);
   });
+  function fnEditorHTML(c) {
+    var ps = (c.funktionen && c.funktionen.length) ? c.funktionen : [{ funktion: '', rolle: '' }], h = '<div class="fned" data-id="' + c.id + '">';
+    ps.forEach(function (p, i) {
+      h += '<div class="fnrow"><input list="fnliste" class="fnf" placeholder="Funktion, z. B. 291 Architekt/in" value="' + esc(p.funktion) + '">' +
+        '<input class="fnr" placeholder="Rolle, z. B. Projektleiter/in" value="' + esc(p.rolle) + '">' +
+        '<button type="button" data-fnrm="' + i + '" aria-label="Zeile entfernen">×</button></div>';
+    });
+    h += '<div class="fnact"><button type="button" class="secondary" data-fnadd="1">+ Funktion</button>' +
+      (c.projekt_spezifisch ? '<button type="button" class="secondary" data-fnreset="1">Auf Standard zurücksetzen</button>' : '') + '</div>' +
+      '<div class="empty">Gilt nur für dieses Projekt; der Kontakt selbst bleibt unverändert.</div></div>';
+    return h;
+  }
+  function fnListe() {
+    var seen = {}; Object.keys(contacts).forEach(function (i) { (contacts[i].funktionen || []).forEach(function (p) { if (p.funktion) seen[p.funktion] = 1; }); });
+    return '<datalist id="fnliste">' + Object.keys(seen).sort().map(function (f) { return '<option value="' + esc(f) + '">'; }).join('') + '</datalist>';
+  }
+  function readPairs(ed) {
+    return [].slice.call(ed.querySelectorAll('.fnrow')).map(function (r) { return { funktion: r.querySelector('.fnf').value.trim(), rolle: r.querySelector('.fnr').value.trim() }; })
+      .filter(function (p) { return p.funktion; });
+  }
+  function saveFn(id, pairs, keepPanel) {
+    return fetch(BASE + '/kontakt/' + id + '/funktionen', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ funktionen: pairs }) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (c) { c.im_projekt = !!(contacts[c.id] && contacts[c.id].im_projekt); addContacts([c]); contacts[c.id].funktionen = c.funktionen; contacts[c.id].projekt_spezifisch = c.projekt_spezifisch; build(); if (!keepPanel) renderPanel(); else { var ed = $('.fned[data-id="' + c.id + '"]'), fi = ed && ed.previousElementSibling; if (fi && fi.classList.contains('fninfo')) fi.innerHTML = c.funktionen.map(function (p) { return esc(p.funktion + (p.rolle ? ' (' + p.rolle + ')' : '')); }).join(', ') + (c.projekt_spezifisch ? ' <b>· nur in diesem Projekt</b>' : ''); } setStatus('Funktion gespeichert.'); })
+      .catch(function () { setStatus('Funktion konnte nicht gespeichert werden.'); });
+  }
+  $('#pAssigned').addEventListener('change', function (e) {
+    var ed = e.target.closest('.fned'); if (!ed) return;
+    saveFn(+ed.getAttribute('data-id'), readPairs(ed), true);
+  });
   $('#pAssigned').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var ed = b.closest('.fned');
+    if (b.hasAttribute('data-fn')) { var fid = +b.getAttribute('data-fn'); fnOpen = fnOpen === fid ? null : fid; renderPanel(); return; }
+    if (ed) {
+      var eid = +ed.getAttribute('data-id'), ps = readPairs(ed);
+      if (b.hasAttribute('data-fnadd')) { contacts[eid].funktionen = ps.concat([{ funktion: '', rolle: '' }]); renderPanel(); }
+      else if (b.hasAttribute('data-fnrm')) { var rows = [].slice.call(ed.querySelectorAll('.fnrow')); rows.splice(+b.getAttribute('data-fnrm'), 1); saveFn(eid, rows.map(function (r) { return { funktion: r.querySelector('.fnf').value.trim(), rolle: r.querySelector('.fnr').value.trim() }; }).filter(function (p) { return p.funktion; })); }
+      else if (b.hasAttribute('data-fnreset')) saveFn(eid, []);
+      return;
+    }
     var l = state.zuordnung[cur], i;
     if (b.hasAttribute('data-rm')) l.splice(+b.getAttribute('data-rm'), 1);
     else if (b.hasAttribute('data-up')) { i = +b.getAttribute('data-up'); l.splice(i - 1, 0, l.splice(i, 1)[0]); }
@@ -268,12 +311,20 @@
   $('#pResults').addEventListener('click', function (e) {
     var b = e.target.closest('[data-c]'); if (!b) return;
     var id = +b.getAttribute('data-c'), l = state.zuordnung[cur], i = l.indexOf(id);
-    if (i >= 0) l.splice(i, 1); else l.push(id);
-    changed();
+    if (i >= 0) { l.splice(i, 1); changed(); return; }
+    var c = contacts[id], fertig = function () { l.push(id); if (!(c.funktionen || []).length) fnOpen = id; changed(); };
+    if (c.im_projekt) { fertig(); return; }
+    // Neue Person aus dem Adressbuch: automatisch auch Mitglied dieses Ordners
+    fetch(BASE + '/mitglied/' + id, { method: 'POST' }).then(function (r) { if (!r.ok) throw new Error(r.status); c.im_projekt = true; fertig(); setStatus(nameOf(c) + ' wurde dem Ordner «' + PNAME + '» hinzugefügt.'); })
+      .catch(function () { setStatus('Kontakt konnte dem Ordner nicht hinzugefügt werden.'); });
   });
   $('#pClose').addEventListener('click', closePanel);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); if ((e.key === 'Enter') && e.target.classList && e.target.classList.contains('dz') && e.target.id !== 'tray') openPanel(e.target.getAttribute('data-k')); });
-  stage.addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (b) openPanel(b.getAttribute('data-k')); });
+  stage.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-k]'); if (!b) return;
+    var p = e.target.closest('.pp');
+    openPanel(b.getAttribute('data-k'), p ? +p.getAttribute('data-id') : null);
+  });
   $('#pRemoveBox').addEventListener('click', function () {
     var k = cur; state.zuordnung[k] = []; state.boxen = state.boxen.filter(function (x) { return x !== k; });
     closePanel(); save(); build();
