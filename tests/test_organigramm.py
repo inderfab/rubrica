@@ -80,3 +80,10 @@ def test_suche_findet_kontakte_ausserhalb_des_ordners(tmp_db):
     queries.create_kontakt(tmp_db, {"vorname": "Dora", "nachname": "Test", "firma": "SUR SCHNEIDER AG"})
     r = TestClient(app).get(f"/export/organigramm/{pid}/suche", params={"q": "test"}).json()
     assert [k["nachname"] for k in r["kontakte"]] == ["Test"]
+
+
+def test_nur_name_und_funktion_sind_pflicht():
+    from web.contacts import _validiere_pflichtfelder
+    nur_name_und_funktion = {"vorname": "Anna", "nachname": "Muster", "funktionen": [{"funktion": "Architekt/in", "rolle": ""}]}
+    assert _validiere_pflichtfelder(nur_name_und_funktion, []) == {}
+    assert _validiere_pflichtfelder({"vorname": "Anna", "nachname": "Muster"}, []) == {"kategorie": True}

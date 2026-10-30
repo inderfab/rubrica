@@ -228,15 +228,8 @@ def _validiere_pflichtfelder(daten: dict, ordner_ids: list) -> dict:
         fehlend["firma"] = True
     if not daten.get("funktionen", []):
         fehlend["kategorie"] = True
-    if not any(t.get("nummer", "").strip() for t in daten.get("telefonnummern", [])):
-        fehlend["telefon"] = True
-    if not any(e.get("email", "").strip() for e in daten.get("emails", [])):
-        fehlend["email"] = True
-    # Adresse bewusst NICHT mehr Pflicht (Nutzer-Vorgabe, 2026-09-11): manche
-    # Kontakte (z.B. reine Mobilnummer-Ansprechpartner) haben schlicht keine
-    # bekannte Adresse, und das Anlegen sollte daran nicht scheitern.
-    if not ordner_ids:
-        fehlend["ordner"] = True
+    # Telefon, E-Mail, Adresse und Ordner sind bewusst KEINE Pflichtfelder mehr
+    # (Nutzer-Vorgabe, 2026-10-30): Pflicht sind nur Name (bzw. Firma) und Funktion.
     return fehlend
 
 
