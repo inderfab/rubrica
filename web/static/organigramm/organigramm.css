@@ -93,7 +93,15 @@
 .fnact { display: flex; gap: 8px; margin: 4px 0; }
 .fnact button { padding: 4px 10px; font-size: 13px; }
 .fninfo { color: var(--grey-text); font-size: 12px; margin: -3px 0 8px 2px; }
+/* Nur im Druck sichtbar: fest platziertes Logo (oben rechts) und Infoblock (unten rechts), nicht skaliert */
+.pr-only { display: none; }
 @media print {
+  .pr-only { display: block; position: fixed; right: 0; }
+  #prLogo { top: 0; max-width: 70mm; max-height: 24mm; width: auto; height: auto; }
+  #prInfo { bottom: 0; font-family: var(--org-font); font-size: 9pt; line-height: 1.45; color: #111; text-align: left; min-width: 45mm; }
+  #stage #logo, #stage #cap { display: none !important; }
+  #viewport { margin: 0 auto; }
+
   /* Boxfarben auch ohne aktivierte Option «Hintergrundgrafiken» drucken */
   #org, #org * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A4 landscape; margin: 10mm; }

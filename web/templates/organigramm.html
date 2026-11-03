@@ -33,6 +33,10 @@
     </div>
   </div>
 
+  {# Nur fuer den Druck/PDF: Logo oben rechts und Infoblock unten rechts stehen fest auf dem Blatt (nicht skaliert) #}
+  {% if logo_vorhanden %}<img id="prLogo" class="pr-only" src="/export/logo" alt="">{% endif %}
+  <div id="prInfo" class="pr-only"></div>
+
   <aside id="panel" hidden aria-label="Zuordnung bearbeiten">
     <header><h2 id="pTitle">Rolle</h2><button id="pClose" type="button">Fertig</button></header>
     <div class="body">

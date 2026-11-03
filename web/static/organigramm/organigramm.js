@@ -13,7 +13,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var isFest = function (k) { return FESTKEYS.indexOf(k) >= 0; };
 
-  var state = null, contacts = {}, order = [], stageH = 760;
+  var state = null, contacts = {}, order = [], stageH = 760, contentH = 700;
 
   /* ---------- Kontakte und Funktionen ---------- */
   function addContacts(list) { list.forEach(function (c) { if (!contacts[c.id]) order.push(c.id); contacts[c.id] = Object.assign(contacts[c.id] || {}, c); }); sortOrder(); }
@@ -222,7 +222,7 @@
     var hh = Math.max(ausf.offsetHeight, lastBottom - firstTop, 200);
     ausf.style.height = hh + 'px';
     var bottom = Math.max(wBottom, firstTop + hh);
-    stageH = bottom + 135; stage.style.height = stageH + 'px';
+    stageH = bottom + 135; contentH = bottom + 62; stage.style.height = stageH + 'px';
     var aMid = h1 / 2, archMid = archTop + ar.offsetHeight / 2, lastMid = mids.length ? mids[mids.length - 1] : archBottom + 20, ocx = OX + OW / 2;
     var S = '#000', G = '#8c8c8c', s = '';
     s += '<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="' + S + '"/></marker>' +
@@ -249,17 +249,28 @@
     var svg = $('#lines'); svg.setAttribute('width', STAGE_W); svg.setAttribute('height', stageH); svg.innerHTML = s;
     var d = new Date(), ds = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
     $('#cap').innerHTML = 'Organigramm<br>' + esc(PNAME) + '<br>Stand ' + ds;
+    $('#prInfo').innerHTML = $('#cap').innerHTML;
     $('#cap').style.top = (bottom + 62) + 'px'; $('#cap').style.left = (OX + OW - 230) + 'px';
     var lg = $('#logo');
     if (root.getAttribute('data-logo')) { if (!lg.getAttribute('src')) lg.src = '/export/logo'; lg.hidden = false; } else lg.hidden = true;
     if (window.requestAnimationFrame) requestAnimationFrame(function () { fit(); });
     fit();
   }
+  /* Bildschirm: auf die Breite skaliert. Druck: nur das Organigramm wird so skaliert, dass es auf A4 quer passt
+     (Nutzfläche 277 x 190 mm = 1047 x 718 px, abzüglich Platz für den fest platzierten Infoblock unten rechts);
+     Logo und Infoblock stehen unskaliert an festen Stellen (siehe .pr-only im CSS). */
   function fit(mode) {
-    var s = mode === 'print' ? Math.min(1040 / STAGE_W, 690 / stageH) : Math.min(1, viewport.clientWidth / STAGE_W);
+    var s = mode === 'print' ? Math.min(1047 / STAGE_W, (718 - 70) / contentH) : Math.min(1, viewport.clientWidth / STAGE_W);
     stage.style.transform = 'scale(' + s + ')';
-    viewport.style.height = (stageH * s) + 'px';
+    viewport.style.height = ((mode === 'print' ? contentH : stageH) * s) + 'px';
     viewport.style.width = mode === 'print' ? (STAGE_W * s) + 'px' : '';
+  }
+  /* Dateiname des PDFs = Titel des Dokuments: Projektnummer_Projektname_Organigramm */
+  var origTitle = document.title;
+  function pdfName() {
+    var m = /^\s*(\d[\w.-]*)\s+(.*)$/.exec(PNAME), nr = m ? m[1] : '', nm = m ? m[2] : PNAME;
+    var t = (nr ? nr + '_' : '') + nm + '_Organigramm';
+    return t.replace(/[^\wäöüÄÖÜß.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
   }
   function changed() { save(); build(); renderPanel(); }
 
@@ -474,8 +485,8 @@
     state.manuell = {}; state.reihenfolge = {}; state.ausgeblendet = []; save(); closePanel(); build();
   });
   $('#printBtn').addEventListener('click', function () { window.print(); });
-  window.addEventListener('beforeprint', function () { fit('print'); });
-  window.addEventListener('afterprint', function () { fit(); });
+  window.addEventListener('beforeprint', function () { document.title = pdfName(); fit('print'); });
+  window.addEventListener('afterprint', function () { document.title = origTitle; fit(); });
   window.addEventListener('resize', function () { fit(); });
 
   /* ---------- Start ---------- */
