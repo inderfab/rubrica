@@ -4,7 +4,8 @@
   var root = document.getElementById('org');
   var PID = root.getAttribute('data-projekt-id'), PNAME = root.getAttribute('data-projekt-name');
   var BASE = '/export/organigramm/' + PID;
-  var STAGE_W = 1090, PX = 75, PW = 340, AX = 340, AW = 340, SPINE = AX + 112, OX = 720, OW = 340;
+  // Geometrie wird in layout() aus der längsten Zeile berechnet (Firmennamen sollen nicht umbrechen)
+  var STAGE_W = 1200, PX = 60, PW = 430, AX = 408, AW = 430, SPINE = AX + 112, OX = 880, OW = 380;
   var FEST = { auftraggeber: 'Auftraggeber/-in', architekt: 'Architekt/-in Gesamtleitung', ausf1: 'Einzelleistungs-\nunternehmer/-in', ausf2: 'General-\nunternehmer/-in' };
   var FESTKEYS = ['auftraggeber', 'architekt', 'ausf1', 'ausf2'];
 
@@ -100,7 +101,7 @@
   /* ---------- Speichern ---------- */
   var saveT = null, dirty = false;
   function setStatus(t) { $('#status').textContent = t; }
-  function payload() { return JSON.stringify({ v: 2, manuell: state.manuell, reihenfolge: state.reihenfolge, ausgeblendet: state.ausgeblendet, anzeige: state.anzeige, texte: state.texte }); }
+  function payload() { return JSON.stringify({ v: 2, manuell: state.manuell, reihenfolge: state.reihenfolge, ausgeblendet: state.ausgeblendet, anzeige: state.anzeige, texte: state.texte, weitere: state.weitere }); }
   function save(now) {
     dirty = true; setStatus('Ungespeicherte Änderungen …');
     clearTimeout(saveT);
@@ -123,9 +124,9 @@
   }
   function personHTML(id, k) {
     var c = contacts[id]; if (!c) return '';
-    var fu = state.anzeige.funktion ? funkText(c, k) : '';
-    return '<div class="pp" draggable="true" data-id="' + id + '" data-box="' + k + '"><div class="nm">' + esc(nameOf(c) || c.firma) + '</div>' +
-      (fu ? '<div class="fu">' + esc(fu) + '</div>' : '') + '</div>' + slotHTML(k, 'p' + id);
+    var fu = state.anzeige.rolle ? funkText(c, k) : '';
+    return '<div class="pp" draggable="true" data-id="' + id + '" data-box="' + k + '"><div class="nm">' + esc(nameOf(c) || c.firma) +
+      (fu ? ' <span class="fu">(' + esc(fu) + ')</span>' : '') + '</div></div>' + slotHTML(k, 'p' + id);
   }
   function listHTML(k, mitTitel) {
     var ids = list(k).filter(function (i) { return contacts[i]; }), h = '', i = 0;
@@ -133,18 +134,23 @@
     while (i < ids.length) {
       var firma = contacts[ids[i]].firma, j = i, named = false, first = ids[i], run = '';
       while (j < ids.length && contacts[ids[j]].firma === firma) { if (nameOf(contacts[ids[j]])) named = true; run += personHTML(ids[j], k); j++; }
-      // Firma einmal pro Gruppe aufeinanderfolgender Personen derselben Firma, vor den Namen
-      if (state.anzeige.firma && firma && named) h += '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first);
-      h += run;
+      // Gruppe = Firma (etwas grösser, kräftig) und darunter ihre Personen; Gruppen sind durch eine feine Linie getrennt
+      h += '<div class="grp">' + (state.anzeige.firma && firma && named ? '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first) : '') + run + '</div>';
       i = j;
     }
     return h;
   }
+  /* Optionale gestrichelte Box «weitere Fachplaner» unter den Planern: listet die üblichen Fachplaner, die im Projekt (noch) fehlen */
+  function weitereListe() {
+    var titles = boxKeys.map(function (k) { return titleOf(k).toLowerCase(); }).join('|');
+    return ORG.WEITERE.filter(function (w) { return !w.re.test(titles); }).map(function (w) { return w.t; });
+  }
+  function weitereAn() { return state.weitere === null ? boxKeys.length < 4 : !!state.weitere; }
   var stage = $('#stage'), viewport = $('#viewport'), boxKeys = [];
   function build() {
     recompute(); indexTitles();
     boxKeys = shownBoxes();
-    stage.querySelectorAll('.box,#ausf').forEach(function (n) { n.remove(); });
+    stage.querySelectorAll('.box,#ausf,#weitere').forEach(function (n) { n.remove(); });
     ['auftraggeber', 'architekt'].concat(boxKeys).forEach(function (k) {
       var b = document.createElement('div');
       b.className = 'box dz'; b.id = 'b-' + k; b.setAttribute('data-k', k); b.tabIndex = 0; b.setAttribute('role', 'button');
@@ -159,6 +165,13 @@
       h += '<div class="model dz" data-k="' + k + '" id="b-' + k + '" tabindex="0" role="button"><div class="lab">' + esc(FEST[k]) + '</div>' + (has ? '<div class="asg">' + listHTML(k, false) + '</div>' : '') + '</div>';
     });
     a.innerHTML = h; stage.appendChild(a);
+    var wl = weitereListe();
+    if (weitereAn() && wl.length) {
+      var w = document.createElement('div'); w.id = 'weitere';
+      w.innerHTML = '<div class="wt">weitere Fachplaner:</div>' + wl.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('');
+      stage.appendChild(w);
+    }
+    $('#showWeitere').checked = weitereAn() && wl.length > 0;
     renderTray(); renderHidden(); layout();
   }
   function renderTray() {
@@ -175,7 +188,25 @@
     sel.innerHTML = h; sel.hidden = !n;
   }
   function place(el, x, y, w) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; }
+  var measureCtx = document.createElement('canvas').getContext('2d');
+  function textW(t, font) { measureCtx.font = font; return measureCtx.measureText(t).width; }
+  function geometry() {
+    var fam = '"Basis Grotesk", Arial, sans-serif', max = 0;
+    Object.keys(eff).forEach(function (k) {
+      if (isFest(k) && k !== 'auftraggeber' && k !== 'architekt') return;
+      max = Math.max(max, textW(titleOf(k), '500 24px ' + fam));
+      eff[k].forEach(function (id) {
+        var c = contacts[id]; if (!c) return;
+        var fu = state.anzeige.rolle ? funkText(c, k) : '';
+        max = Math.max(max, textW(c.firma || '', '500 20px ' + fam), textW(nameOf(c) + (fu ? ' (' + fu + ')' : ''), '400 18px ' + fam));
+      });
+    });
+    PW = Math.min(620, Math.max(430, Math.ceil((max + 56) / 10) * 10)); AW = PW; PX = 60;
+    AX = PX + PW - 82; SPINE = AX + 112; OX = AX + AW + 40; OW = 380; STAGE_W = OX + OW + 30;
+    stage.style.width = STAGE_W + 'px';
+  }
   function layout() {
+    geometry();
     var ag = $('#b-auftraggeber'), ar = $('#b-architekt');
     place(ag, AX, 0, AW); var h1 = ag.offsetHeight;
     var yDot = h1 + 44, archTop = yDot + 56;
@@ -185,10 +216,12 @@
       var el = $('#b-' + k); place(el, PX, y, PW);
       var h = el.offsetHeight; mids.push(y + h / 2); lastBottom = y + h; y += h + 16;
     });
+    var wb = $('#weitere'), wBottom = lastBottom;
+    if (wb) { place(wb, PX, lastBottom + 16, PW); wBottom = lastBottom + 16 + wb.offsetHeight; }
     var ausf = $('#ausf'); place(ausf, OX, firstTop, OW); ausf.style.height = '';
     var hh = Math.max(ausf.offsetHeight, lastBottom - firstTop, 200);
     ausf.style.height = hh + 'px';
-    var bottom = Math.max(lastBottom, firstTop + hh);
+    var bottom = Math.max(wBottom, firstTop + hh);
     stageH = bottom + 135; stage.style.height = stageH + 'px';
     var aMid = h1 / 2, archMid = archTop + ar.offsetHeight / 2, lastMid = mids.length ? mids[mids.length - 1] : archBottom + 20, ocx = OX + OW / 2;
     var S = '#000', G = '#8c8c8c', s = '';
@@ -204,10 +237,10 @@
     s += '<path d="M' + (AX + 117) + ',' + h1 + ' V' + archTop + '" ' + st + '/>';
     s += '<path d="M' + (AX + 159) + ',' + h1 + ' V' + (archTop - 2) + '" ' + dd + ' marker-end="url(#ah)"/>';
     s += '<path d="M' + (AX + AW) + ',' + archMid + ' H' + ocx + ' V' + (firstTop - 3) + '" fill="none" stroke="' + G + '" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ahg)"/>';
-    s += '<path d="M2,' + yDot + ' H1080" fill="none" stroke="' + S + '" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 6.4"/>';
+    s += '<path d="M2,' + yDot + ' H' + (STAGE_W - 10) + '" fill="none" stroke="' + S + '" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 6.4"/>';
     s += '<text x="' + SPINE + '" y="' + (h1 + 34) + '" text-anchor="end" fill="' + S + '">SIA 1001/1</text>';
-    s += '<text x="850" y="' + (yDot - 18) + '" fill="' + S + '">Auftraggeber/-in</text>';
-    s += '<text x="844" y="' + (yDot + 34) + '" fill="' + S + '">Auftragnehmer/-in</text>';
+    s += '<text x="' + (OX + 40) + '" y="' + (yDot - 18) + '" fill="' + S + '">Auftraggeber/-in</text>';
+    s += '<text x="' + (OX + 34) + '" y="' + (yDot + 34) + '" fill="' + S + '">Auftragnehmer/-in</text>';
     s += '<text x="' + (ocx + 12) + '" y="' + (archMid + 28) + '" font-size="18" fill="' + G + '">bei Einzelleistungs-</text>';
     s += '<text x="' + (ocx + 12) + '" y="' + (archMid + 50) + '" font-size="18" fill="' + G + '">unternehmer/-in</text>';
     if (mids.length) s += '<text transform="translate(26,' + (mids[0] + 28) + ') rotate(-90)" text-anchor="middle" fill="' + S + '">alle SIA 1001/1</text>';
@@ -216,7 +249,7 @@
     var svg = $('#lines'); svg.setAttribute('width', STAGE_W); svg.setAttribute('height', stageH); svg.innerHTML = s;
     var d = new Date(), ds = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
     $('#cap').innerHTML = 'Organigramm<br>' + esc(PNAME) + '<br>Stand ' + ds;
-    $('#cap').style.top = (bottom + 62) + 'px';
+    $('#cap').style.top = (bottom + 62) + 'px'; $('#cap').style.left = (OX + OW - 230) + 'px';
     var lg = $('#logo');
     if (root.getAttribute('data-logo')) { if (!lg.getAttribute('src')) lg.src = '/export/logo'; lg.hidden = false; } else lg.hidden = true;
     if (window.requestAnimationFrame) requestAnimationFrame(function () { fit(); });
@@ -429,10 +462,11 @@
     state.ausgeblendet = state.ausgeblendet.filter(function (x) { return x !== k; });
     save(); build(); openPanel(k);
   });
-  [['showFirma', 'firma'], ['showFunktion', 'funktion']].forEach(function (p) {
+  [['showFirma', 'firma'], ['showRolle', 'rolle']].forEach(function (p) {
     $('#' + p[0]).addEventListener('change', function (e) { state.anzeige[p[1]] = e.target.checked; save(); build(); });
   });
-  function syncOpts() { [['showFirma', 'firma'], ['showFunktion', 'funktion']].forEach(function (p) { $('#' + p[0]).checked = !!state.anzeige[p[1]]; }); }
+  function syncOpts() { [['showFirma', 'firma'], ['showRolle', 'rolle']].forEach(function (p) { $('#' + p[0]).checked = !!state.anzeige[p[1]]; }); }
+  $('#showWeitere').addEventListener('change', function (e) { state.weitere = e.target.checked; save(); build(); });
   var ra = $('#reassign'), raT;
   ra.addEventListener('click', function () {
     if (ra.getAttribute('data-arm') !== '1') { ra.setAttribute('data-arm', '1'); ra.textContent = 'Manuelle Zuordnung verwerfen?'; raT = setTimeout(function () { ra.removeAttribute('data-arm'); ra.textContent = 'Aus Funktionen neu zuordnen'; }, 4000); return; }
@@ -452,7 +486,7 @@
     // Staende aelterer Versionen (feste Zuordnung je Box) werden verworfen; Anzeige und Texte bleiben
     state = {
       manuell: s.manuell || {}, reihenfolge: s.reihenfolge || {}, ausgeblendet: s.ausgeblendet || [],
-      anzeige: Object.assign({ firma: true, funktion: false }, s.anzeige), texte: s.texte || {}
+      anzeige: Object.assign({ firma: true, rolle: true }, s.anzeige), texte: s.texte || {}, weitere: s.weitere === undefined ? null : s.weitere
     };
     syncOpts(); build();
     if (neu) save(true); else setStatus('Änderungen werden automatisch gespeichert.');

@@ -42,13 +42,13 @@ def test_speichern_und_laden_mit_reihenfolge(tmp_db):
     a = _kontakt(tmp_db, pid, "Anna", "Muster", "Muster AG")
     b = _kontakt(tmp_db, pid, "Beat", "Beispiel", "Muster AG")
     stand = {"v": 2, "manuell": {str(a): ["architekt"]}, "reihenfolge": {"architekt": [b, a]}, "ausgeblendet": ["bauphysik"],
-             "anzeige": {"firma": True, "funktion": True}, "texte": {"architekt": {"t": "Text", "pZ": "x"}}}
+             "anzeige": {"firma": True, "rolle": True}, "weitere": False, "texte": {"architekt": {"t": "Text", "pZ": "x"}}}
     c = TestClient(app)
     assert c.put(f"/export/organigramm/{pid}/daten", json={**stand, "texte": {"architekt": {"t": "Text"}}}).json() == {"ok": True}
     geladen = c.get(f"/export/organigramm/{pid}/daten").json()["stand"]
     assert geladen["reihenfolge"]["architekt"] == [b, a]
     assert geladen["manuell"] == {str(a): ["architekt"]} and geladen["ausgeblendet"] == ["bauphysik"]
-    assert geladen["anzeige"]["funktion"] is True
+    assert geladen["anzeige"]["rolle"] is True and geladen["weitere"] is False
 
 
 def test_ungueltige_daten_werden_abgelehnt(tmp_db):
@@ -61,6 +61,7 @@ def test_ungueltige_daten_werden_abgelehnt(tmp_db):
         {**base, "manuell": {"abc": ["architekt"]}},           # Kontakt-ID muss eine Zahl sein
         {**base, "manuell": {"1": ["Gross Schrift"]}},         # ungueltiger Boxschluessel
         {**base, "ausgeblendet": "x"},
+        {**base, "weitere": "ja"},
         {**base, "manuell": []},
         [],
     ):

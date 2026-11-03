@@ -9,5 +9,15 @@ window.ORG = {
   HAUPTPLANER: /architekt|gesamtleit|gesamtplan|generalplan/,
   NICHT_HAUPTPLANER: /landschaft|innenarchitekt/,
   /* Personen mit dieser Rolle (z. B. «Nachbarprojekt») werden dort nicht vorbelegt */
-  SKIP_ROLLE: /nachbar/i
+  SKIP_ROLLE: /nachbar/i,
+  /* Optionale Box «weitere Fachplaner»: übliche Fachplaner; aufgelistet werden die, für die noch keine Funktions-Box besteht */
+  WEITERE: [
+    { t: 'Bauingenieur/in', re: /bauingenieur/ },
+    { t: 'Heizungsplaner/in', re: /heizung|hlk/ },
+    { t: 'Lüftungsplaner/in', re: /lüftung|lueftung|hlk/ },
+    { t: 'Sanitärplaner/in', re: /sanit|hlks/ },
+    { t: 'Elektroplaner/in', re: /elektro/ },
+    { t: 'Bauphysiker/in', re: /bauphysik/ },
+    { t: 'Bauleiter/in', re: /bauleit/ }
+  ]
 };

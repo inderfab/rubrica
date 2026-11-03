@@ -19,7 +19,7 @@ router = APIRouter()
 
 _SCHLUESSEL = re.compile(r"^[a-z0-9_]{1,40}$")
 _ZEILE = re.compile(r"^[tfp][0-9]{0,12}$")
-_ANZEIGE = ("firma", "funktion")
+_ANZEIGE = ("firma", "rolle")
 MAX_BYTES = 200_000
 
 
@@ -73,8 +73,11 @@ def _bereinige(daten: object) -> Optional[dict]:
                 return None
             if text.strip():
                 sauber_t.setdefault(box, {})[key] = text.strip()[:300]
+    weitere = daten.get("weitere")
+    if weitere is not None and not isinstance(weitere, bool):
+        return None
     return {"v": 2, "manuell": sauber_m, "reihenfolge": sauber_r, "ausgeblendet": ausgeblendet,
-            "anzeige": sauber_a, "texte": sauber_t}
+            "anzeige": sauber_a, "texte": sauber_t, "weitere": weitere}
 
 
 @router.get("/export/organigramm/{projekt_id}")
