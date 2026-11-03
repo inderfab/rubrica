@@ -442,8 +442,10 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); if ((e.key === 'Enter') && e.target.classList && e.target.classList.contains('dz') && e.target.id !== 'tray') openPanel(e.target.getAttribute('data-k')); });
   function editSlot(slot) {
     var k = slot.getAttribute('data-box'), key = slot.getAttribute('data-line'), cur0 = (state.texte[k] && state.texte[k][key]) || '';
-    slot.innerHTML = '<input class="zin" type="text" maxlength="300" placeholder="Text …">';
-    var inp = slot.firstChild; inp.value = cur0; inp.focus();
+    slot.innerHTML = '<textarea class="zin" rows="1" maxlength="300" placeholder="Text … (Umschalt+Enter = neue Zeile)"></textarea>';
+    var inp = slot.firstChild; inp.value = cur0;
+    var grow = function () { inp.style.height = 'auto'; inp.style.height = inp.scrollHeight + 'px'; };
+    inp.addEventListener('input', grow); inp.focus(); grow();
     var fertig = false;
     function commit(ok) {
       if (fertig) return; fertig = true;
@@ -451,7 +453,11 @@
       if (ok && v !== cur0) { state.texte[k] = state.texte[k] || {}; if (v) state.texte[k][key] = v; else delete state.texte[k][key]; save(); }
       build();
     }
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); e.stopPropagation(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit(true); }   // Umschalt+Enter fügt eine neue Zeile ein
+      else if (e.key === 'Escape') commit(false);
+      e.stopPropagation();
+    });
     inp.addEventListener('blur', function () { commit(true); });
   }
   stage.addEventListener('click', function (e) {

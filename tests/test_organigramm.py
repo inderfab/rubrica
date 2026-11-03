@@ -173,3 +173,11 @@ def test_bearbeiten_formular_zeigt_projektspezifischen_bereich(tmp_db):
     kid = _kontakt(tmp_db, pid, "Anna", "Muster", "Muster AG", "291 Architekt/in")
     html = TestClient(app).get(f"/kontakte/{kid}/bearbeiten").text
     assert "Standardfunktion" in html and "Projektspezifische Funktion" in html and 'name="pf_marker"' in html
+
+
+def test_zwischentext_behaelt_zeilenumbrueche(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Projekt A")
+    c = TestClient(app)
+    stand = {"manuell": {}, "reihenfolge": {}, "anzeige": {}, "texte": {"architekt": {"t": "Zeile eins\nZeile zwei"}}}
+    assert c.put(f"/export/organigramm/{pid}/daten", json=stand).json() == {"ok": True}
+    assert c.get(f"/export/organigramm/{pid}/daten").json()["stand"]["texte"]["architekt"]["t"] == "Zeile eins\nZeile zwei"
