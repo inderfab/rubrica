@@ -725,3 +725,14 @@ def test_logo_entfernen(tmp_db, monkeypatch, tmp_path):
 
     client.post("/export/logo/entfernen")
     assert client.get("/export/logo").status_code == 404
+
+
+def test_bkp_zellen_text_bricht_lange_funktion_an_schraegstrich_statt_im_wort():
+    from reportlab.pdfbase import pdfmetrics
+    breite = 70  # schmale BKP-Spalte (inkl. 2 x 4 pt Zellenrand)
+    text = generator._bkp_zellen_text("Bauherrschaft/Kundschaft", breite)
+    assert text == "Bauherrschaft/<br/>Kundschaft"
+    for zeile in text.split("<br/>"):
+        assert pdfmetrics.stringWidth(zeile, "Helvetica", 8) <= breite - 8
+    # passt in die Spalte: unveraendert; Nummer bleibt eine eigene Zeile
+    assert generator._bkp_zellen_text("292 Bauingenieur/in", 200) == "292<br/>Bauingenieur/in"

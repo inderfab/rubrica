@@ -14,6 +14,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
+from reportlab.pdfbase import pdfmetrics
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 
 from sync.radicale import kontakt_zu_vcard
@@ -363,13 +364,37 @@ class _NumberedCanvas(Canvas):
         Canvas.save(self)
 
 
-def _bkp_zellen_text(funktion: str) -> str:
+def _bkp_zellen_text(funktion: str, breite: "float | None" = None) -> str:
     """Bricht "292 Bauingenieur/in" nach der Nummer um ("292<br/>Bauingenieur/in")
     statt die lange Bezeichnung mitten im Wort umbrechen zu lassen (reportlab
     trennt sonst harte Wortumbrueche, sobald ein Wort allein nicht in die enge
-    BKP-Spalte passt)."""
+    BKP-Spalte passt). Ist die Spaltenbreite bekannt und ein Teil zu breit fuer die
+    Zelle ("Bauherrschaft/Kundschaft"), wird er an "/" und "-" umbrochen, sodass kein
+    einzelner Buchstabe allein auf der Folgezeile steht."""
     teile = funktion.split(" ", 1)
+    if breite:
+        nutzbar = breite - 2 * _BKP_ZELLEN_PADDING
+        teile = [t for part in teile for t in _bruch_nach_breite(part, nutzbar)]
     return "<br/>".join(escape(t) for t in teile)
+
+
+_BKP_ZELLEN_PADDING = 4  # entspricht LEFTPADDING/RIGHTPADDING der Tabelle in kontakte_pdf
+
+
+def _bruch_nach_breite(text: str, nutzbar: float) -> list[str]:
+    if pdfmetrics.stringWidth(text, _STIL_ZELLE.fontName, _STIL_ZELLE.fontSize) <= nutzbar:
+        return [text]
+    segmente = re.split(r"(?<=[/-])", text)
+    zeilen, aktuell = [], ""
+    for seg in segmente:
+        if aktuell and pdfmetrics.stringWidth(aktuell + seg, _STIL_ZELLE.fontName, _STIL_ZELLE.fontSize) > nutzbar:
+            zeilen.append(aktuell)
+            aktuell = seg
+        else:
+            aktuell += seg
+    if aktuell:
+        zeilen.append(aktuell)
+    return zeilen
 
 
 def _kopf_zeichner(firmenname: str, logo_pfad: str):
@@ -538,7 +563,7 @@ def _tabellenzeilen(
         for firmen_gruppe in gruppe["firmen"]:
             firma = firmen_gruppe["firma"]
             alle_kontakte = firmen_gruppe["kontakte"]
-            bkp_zelle = Paragraph(_bkp_zellen_text(gruppe["funktion"]), _STIL_ZELLE) if gruppe["funktion"] else ""
+            bkp_zelle = Paragraph(_bkp_zellen_text(gruppe["funktion"], spaltenbreiten[0] if spaltenbreiten else None), _STIL_ZELLE) if gruppe["funktion"] else ""
             block_zeilen = _firmengruppen_zeilen(
                 firma, alle_kontakte, privates_telefon_zeigen, private_email_zeigen, privatadresse_zeigen, bkp_zelle,
             )
