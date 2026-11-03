@@ -248,23 +248,39 @@ def _fuer_export_expandieren(kontakte: list[dict]) -> list[dict]:
     return ergebnis
 
 
-def _sortiere_fuer_export(kontakte: list[dict]) -> list[dict]:
+def _sortiere_fuer_export(kontakte: list[dict], reihenfolge: "dict | None" = None,
+                          ausgeblendet: "list | None" = None) -> list[dict]:
     """Sortiert Kontakte fuer den Export nach Funktion (BKP-Nummer aufsteigend),
     innerhalb derselben Funktion nach Firma - Personen derselben Firma landen
-    dadurch direkt nebeneinander."""
+    dadurch direkt nebeneinander. reihenfolge ({Funktion: [Kontakt-IDs]}, gespeichert
+    in der Listen-Vorschau) ueberschreibt die Reihenfolge innerhalb einer Funktion;
+    Personen, die dort fehlen, folgen danach in der Standardsortierung. ausgeblendet
+    enthaelt Eintraege "<Kontakt-ID>|<Funktion>", die nicht ausgegeben werden."""
+    reihenfolge = reihenfolge or {}
+    versteckt = set(ausgeblendet or [])
+
+    def schluessel(k: dict) -> tuple:
+        funktion = k.get("kategorie", "")
+        ids = reihenfolge.get(funktion) or []
+        pos = ids.index(k.get("id")) if k.get("id") in ids else None
+        return (_bkp_sortier_schluessel(funktion), 0 if pos is not None else 1, pos or 0,
+                k.get("firma", ""), k.get("nachname", ""))
+
     return sorted(
-        _fuer_export_expandieren(kontakte),
-        key=lambda k: (_bkp_sortier_schluessel(k.get("kategorie", "")), k.get("firma", ""), k.get("nachname", "")),
+        (k for k in _fuer_export_expandieren(kontakte)
+         if f"{k.get('id')}|{k.get('kategorie', '')}" not in versteckt),
+        key=schluessel,
     )
 
 
-def _gruppiere_fuer_export(kontakte: list[dict]) -> list[dict]:
+def _gruppiere_fuer_export(kontakte: list[dict], reihenfolge: "dict | None" = None,
+                           ausgeblendet: "list | None" = None) -> list[dict]:
     """Gruppiert Kontakte fuer den PDF-Export: zuerst nach Funktion (BKP-Nummer
     aufsteigend sortiert), innerhalb einer Funktion nach Firma - mehrere Personen
     derselben Firma erscheinen dann als ein gemeinsamer Firmenblock (Firmenname/
     -adresse nur einmal), analog zur vom Nutzer bereitgestellten Beispiel-
     Adressliste (Firma einmal oben, mehrere Sachbearbeiter darunter)."""
-    sortiert = _sortiere_fuer_export(kontakte)
+    sortiert = _sortiere_fuer_export(kontakte, reihenfolge, ausgeblendet)
 
     gruppen: list[dict] = []
     for k in sortiert:
@@ -334,7 +350,10 @@ _STIL_KOPFZELLE = ParagraphStyle(
 
 _TABELLEN_SPALTEN = ["BKP Nummer", "Unternehmen", "Sachbearbeitung", "Rolle", "Telefon", "E-Mail/Webseite"]
 _SPALTEN_ANTEILE = [0.13, 0.20, 0.16, 0.16, 0.16, 0.19]
-_RAND = 15 * mm
+_RAND = 10 * mm  # wie der Seitenrand des Organigramm-Drucks (gleicher Plankopf)
+
+
+_FUSS_Y = 10 * mm + 3  # Grundlinie der untersten Fusszeile (Plankopf, gleich wie im Organigramm)
 
 
 class _NumberedCanvas(Canvas):
@@ -356,9 +375,9 @@ class _NumberedCanvas(Canvas):
         for zustand in self._gespeicherte_seiten:
             self.__dict__.update(zustand)
             self.saveState()
-            self.setFont("Helvetica", 7)
-            self.setFillColor(colors.grey)
-            self.drawRightString(self._pagesize[0] - _RAND, 10 * mm, f"Seite {self.getPageNumber()} von {gesamt}")
+            self.setFont("Helvetica", 9)
+            self.setFillColor(colors.HexColor("#111111"))
+            self.drawString(_RAND, _FUSS_Y, f"Seite {self.getPageNumber()} von {gesamt}")
             self.restoreState()
             Canvas.showPage(self)
         Canvas.save(self)
@@ -378,6 +397,7 @@ def _bkp_zellen_text(funktion: str, breite: "float | None" = None) -> str:
     return "<br/>".join(escape(t) for t in teile)
 
 
+_LOGO_B, _LOGO_H = 40 * mm, 15 * mm  # Logo-Feld oben rechts (Liste und Organigramm gleich)
 _BKP_ZELLEN_PADDING = 4  # entspricht LEFTPADDING/RIGHTPADDING der Tabelle in kontakte_pdf
 
 
@@ -397,15 +417,12 @@ def _bruch_nach_breite(text: str, nutzbar: float) -> list[str]:
     return zeilen
 
 
-def _kopf_zeichner(firmenname: str, logo_pfad: str):
-    """Wird pro Seite als Canvas-Callback aufgerufen (nicht als Flowable), damit
-    Firmenname/Logo/Datum auf JEDER Seite erscheinen, nicht nur auf der ersten -
-    Platypus-Flowables wiederholen sich sonst nicht automatisch ueber Seiten
-    hinweg. Logo rechts oben (Nutzer-Vorgabe; ersetzt den fixen "mmt"-
-    Platzhalter aus der Beispielvorlage), ueber die Einstellungen konfigurierbar.
-    Der Firmenname mittig oben erscheint nur, wenn KEIN Logo hinterlegt ist -
-    mit Logo waere er eine doppelte Nennung derselben Firma (Nutzer-Vorgabe:
-    "das Logo reicht"). "Seite X von Y" zeichnet _NumberedCanvas."""
+def _kopf_zeichner(firmenname: str, logo_pfad: str, projekt_name: str = ""):
+    """Plankopf, pro Seite als Canvas-Callback gezeichnet (Flowables wiederholen
+    sich nicht ueber Seiten): Logo oben rechts, unten rechts Projekt und Datum -
+    identisch zum Organigramm-Druck. "Seite X von Y" links unten zeichnet
+    _NumberedCanvas. Der Firmenname mittig oben erscheint nur, wenn KEIN Logo
+    hinterlegt ist (Nutzer-Vorgabe: "das Logo reicht")."""
     def zeichnen(canvas, doc):
         breite, hoehe = doc.pagesize
         canvas.saveState()
@@ -416,14 +433,16 @@ def _kopf_zeichner(firmenname: str, logo_pfad: str):
         if logo_pfad:
             try:
                 canvas.drawImage(
-                    logo_pfad, breite - doc.rightMargin - 25 * mm, hoehe - 20 * mm,
-                    width=25 * mm, height=12 * mm, preserveAspectRatio=True, anchor="n", mask="auto",
+                    logo_pfad, breite - _RAND - _LOGO_B, hoehe - _RAND - _LOGO_H,
+                    width=_LOGO_B, height=_LOGO_H, preserveAspectRatio=True, anchor="ne", mask="auto",
                 )
             except Exception:
                 pass  # fehlerhafte/fehlende Logo-Datei darf den Export nie abbrechen
-        canvas.setFont("Helvetica", 7)
-        canvas.setFillColor(colors.grey)
-        canvas.drawString(doc.leftMargin, 10 * mm, f"{datetime.now().strftime('%d.%m.%Y')} / Rubrica")
+        canvas.setFont("Helvetica", 9)
+        canvas.setFillColor(colors.HexColor("#111111"))
+        canvas.drawRightString(breite - _RAND, _FUSS_Y, datetime.now().strftime("%d.%m.%Y"))
+        if projekt_name:
+            canvas.drawRightString(breite - _RAND, _FUSS_Y + 13, projekt_name)
         canvas.restoreState()
     return zeichnen
 
@@ -529,6 +548,7 @@ _INNERE_TABELLEN_STIL = TableStyle([
 def _tabellenzeilen(
     kontakte: list[dict], privates_telefon_zeigen: bool, private_email_zeigen: bool, privatadresse_zeigen: bool,
     spaltenbreiten: list[float] | None = None, max_block_hoehe: float | None = None,
+    reihenfolge: "dict | None" = None, ausgeblendet: "list | None" = None,
 ) -> tuple[list[list], list[int], list[int]]:
     """Baut die Datenzeilen der Kontakttabelle (siehe _firmengruppen_zeilen fuer
     eine einzelne Firma). Eine Firma MIT Mitarbeiterzeilen wird als EINE
@@ -559,7 +579,7 @@ def _tabellenzeilen(
     gruppengrenzen = []
     verschachtelte_zeilen = []
 
-    for gruppe in _gruppiere_fuer_export(kontakte):
+    for gruppe in _gruppiere_fuer_export(kontakte, reihenfolge, ausgeblendet):
         for firmen_gruppe in gruppe["firmen"]:
             firma = firmen_gruppe["firma"]
             alle_kontakte = firmen_gruppe["kontakte"]
@@ -588,6 +608,7 @@ def _tabellenzeilen(
 def kontakte_pdf(
     ordner_name: str, kontakte: list[dict], firmenname: str = "", logo_pfad: str = "",
     privates_telefon_zeigen: bool = False, private_email_zeigen: bool = False, privatadresse_zeigen: bool = False,
+    reihenfolge: "dict | None" = None, ausgeblendet: "list | None" = None,
 ) -> bytes:
     """firmenname/logo_pfad sowie die drei zeige_*-Flags kommen aus den
     Einstellungen (web/export.py). Firmenname/Logo/Datum erscheinen auf jeder
@@ -600,7 +621,7 @@ def kontakte_pdf(
     puffer = io.BytesIO()
     doc = SimpleDocTemplate(
         puffer, pagesize=landscape(A4),
-        topMargin=24 * mm, bottomMargin=16 * mm, leftMargin=_RAND, rightMargin=_RAND,
+        topMargin=28 * mm, bottomMargin=16 * mm, leftMargin=_RAND, rightMargin=_RAND,
         title=f"Rubrica – {ordner_name}",
     )
     elemente = [Paragraph(escape(ordner_name), _STIL_TITEL)]
@@ -609,7 +630,7 @@ def kontakte_pdf(
         spaltenbreiten = [doc.width * anteil for anteil in _SPALTEN_ANTEILE]
         zeilen, gruppengrenzen, verschachtelte_zeilen = _tabellenzeilen(
             kontakte, privates_telefon_zeigen, private_email_zeigen, privatadresse_zeigen, spaltenbreiten,
-            max_block_hoehe=doc.height,
+            max_block_hoehe=doc.height, reihenfolge=reihenfolge, ausgeblendet=ausgeblendet,
         )
         tabelle = Table(zeilen, colWidths=spaltenbreiten, repeatRows=1)
         stil = [
@@ -639,6 +660,6 @@ def kontakte_pdf(
     else:
         elemente.append(Paragraph("Dieser Ordner enthält keine Kontakte.", _STIL_ZELLE))
 
-    zeichnen = _kopf_zeichner(firmenname, logo_pfad)
+    zeichnen = _kopf_zeichner(firmenname, logo_pfad, ordner_name)
     doc.build(elemente, onFirstPage=zeichnen, onLaterPages=zeichnen, canvasmaker=_NumberedCanvas)
     return puffer.getvalue()

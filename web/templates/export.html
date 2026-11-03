@@ -25,21 +25,18 @@
     </select>
 </div>
 
-<form id="exportform" method="post" action="/export">
-    <fieldset>
-        <legend>Format(e)</legend>
-        <label style="display:inline-block; margin-right: 1rem;">
-            <input type="checkbox" name="formate" value="pdf" checked> PDF (formatierte Liste)
-        </label>
-        <label style="display:inline-block; margin-right: 1rem;">
-            <input type="checkbox" name="formate" value="csv" checked> CSV (Excel/Tabelle)
-        </label>
-        <label style="display:inline-block; margin-right: 1rem;">
-            <input type="checkbox" name="formate" value="vcard" checked> vCard (Kontakte/.vcf)
-        </label>
-    </fieldset>
-
-    <button type="submit">Exportieren</button>
+<div class="aktionen" style="margin:0.4rem 0 0.2rem">
+    <a id="vorschau-link" class="btn" href="#" aria-disabled="true">Export, Liste und Organigramm</a>
+    <span id="vorschau-hinweis" class="empty" style="padding-left:0.6rem">Bitte oben einen Ordner wählen.</span>
+</div>
+<p class="empty" style="padding:0.2rem 0 0.4rem">
+    Vorschau mit den Reitern «Organigramm» und «Liste»: dort Reihenfolge anpassen, Personen hinzufügen und als PDF speichern.
+    Einzelne Formate direkt herunterladen:
+</p>
+<form id="exportform" method="post" action="/export" class="aktionen">
+    <button type="submit" class="secondary" name="formate" value="pdf">PDF (Liste)</button>
+    <button type="submit" class="secondary" name="formate" value="csv">CSV (Excel/Tabelle)</button>
+    <button type="submit" class="secondary" name="formate" value="vcard">vCard (.vcf)</button>
 </form>
 
 {# Sichtbare Spalten (frueher "Darstellung der PDF-Liste"): steht hier statt unter
@@ -48,7 +45,7 @@
    beiden). Bewusst kein <details> mehr - immer ausgeklappt, keine Einklappoption
    (Nutzer-Vorgabe), da diese Einstellungen den Export-Inhalt selbst betreffen und
    nicht wie die uebrigen Einstellungs-Abschnitte nur gelegentlich gebraucht werden. #}
-<div class="einstell-block" style="margin-top:1.2rem">
+<div class="einstell-block" id="einstellungen" style="margin-top:1.2rem">
     <div class="einstell-titel">Sichtbare Spalten</div>
     <form method="post" action="/export/einstellungen" enctype="multipart/form-data">
         <p class="empty" style="padding:0 0 0.5rem">
@@ -96,18 +93,9 @@
         <button type="submit">Speichern</button>
     </form>
 </div>
-<div class="einstell-block" style="margin-top:1.2rem">
-    <div class="einstell-titel">Organigramm</div>
-    <p class="empty" style="padding:0 0 0.5rem">
-        Projektorganisation des oben gewählten Ordners (nach SIA 1001/1) gestalten und als PDF drucken.
-        Es werden nur Kontakte aus dem Adressbuch verwendet.
-    </p>
-    <a id="organigramm-link" class="btn" href="#" aria-disabled="true">Organigramm</a>
-    <span id="organigramm-hinweis" class="empty" style="padding-left:0.6rem">Bitte oben einen Ordner wählen.</span>
-</div>
 <script>
 (function () {
-    var sel = document.getElementById('ordnerwahl'), a = document.getElementById('organigramm-link'), h = document.getElementById('organigramm-hinweis');
+    var sel = document.getElementById('ordnerwahl'), a = document.getElementById('vorschau-link'), h = document.getElementById('vorschau-hinweis');
     function sync() {
         var id = sel.value;
         a.setAttribute('aria-disabled', id ? 'false' : 'true');

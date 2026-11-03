@@ -210,6 +210,18 @@ _MIGRATIONS: list[tuple[str, str]] = [
         );
         """,
     ),
+    (
+        "2026-11-03_listen",
+        """
+        -- Stand der Listen-Vorschau je Ordner (Export, Reiter «Liste»): eigene Reihenfolge je
+        -- Funktion und ausgeblendete Eintraege als JSON; Kontakte nur ueber ihre ID.
+        CREATE TABLE IF NOT EXISTS listen (
+            projekt_id INTEGER PRIMARY KEY REFERENCES projekte(id) ON DELETE CASCADE,
+            daten      TEXT NOT NULL DEFAULT '{}',
+            geaendert  TEXT NOT NULL DEFAULT ''
+        );
+        """,
+    ),
 ]
 
 

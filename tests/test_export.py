@@ -253,6 +253,7 @@ def test_kopf_zeichner_zeigt_firmenname_nur_ohne_logo():
         def setFillColor(self, *a): pass
         def drawCentredString(self, x, y, text): self.texte.append(text)
         def drawString(self, x, y, text): self.texte.append(text)
+        def drawRightString(self, x, y, text): self.texte.append(text)
         def drawImage(self, *a, **k): pass
 
     class _FakeDoc:

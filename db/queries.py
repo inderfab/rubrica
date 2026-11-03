@@ -1344,6 +1344,24 @@ def organigramm_suche(conn: sqlite3.Connection, suche: str, projekt_id: int, lim
     return [_organigramm_kontakt(conn, r, projekt_id) for r in rows]
 
 
+def get_liste(conn: sqlite3.Connection, projekt_id: int) -> "dict | None":
+    row = conn.execute("SELECT daten FROM listen WHERE projekt_id = ?", (projekt_id,)).fetchone()
+    if row is None:
+        return None
+    try:
+        return json.loads(row["daten"])
+    except ValueError:
+        return None
+
+
+def save_liste(conn: sqlite3.Connection, projekt_id: int, daten: dict) -> None:
+    with conn:
+        conn.execute(
+            """INSERT INTO listen (projekt_id, daten, geaendert) VALUES (?, ?, ?)
+               ON CONFLICT(projekt_id) DO UPDATE SET daten = excluded.daten, geaendert = excluded.geaendert""",
+            (projekt_id, json.dumps(daten, ensure_ascii=False), _now()))
+
+
 def get_organigramm(conn: sqlite3.Connection, projekt_id: int) -> "dict | None":
     row = conn.execute("SELECT daten FROM organigramme WHERE projekt_id = ?", (projekt_id,)).fetchone()
     if row is None:

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Liste {{ projekt.name }} – Rubrica{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/organigramm/organigramm.css?v={{ app_version }}">
+<div id="org" class="liste" data-projekt-id="{{ projekt.id }}" data-projekt-name="{{ projekt.name }}">
+  <div class="org-bar">
+    <a href="/export" class="org-zurueck">← Export</a>
+    <h1>Export {{ projekt.name }}</h1>
+    <div class="org-status" id="status" role="status" aria-live="polite"></div>
+  </div>
+  {% set aktiv = 'liste' %}{% include "_export_tabs.html" %}
+
+  <div class="liste-grid">
+    <div class="liste-edit">
+      <div class="org-bar">
+        <a class="btn" id="pdfDownload" href="/export/liste/{{ projekt.id }}/pdf?dl=1">PDF herunterladen</a>
+        <a class="btn secondary" href="/export#einstellungen">Spalten &amp; Logo</a>
+      </div>
+      <p class="hinweis">Personen innerhalb einer Funktion per Drag &amp; Drop verschieben, mit × aus der Liste ausblenden, anklicken zum Bearbeiten.</p>
+      <div id="gruppen"></div>
+      <h3>Kontakt aus dem Adressbuch hinzufügen</h3>
+      <input type="text" id="q" placeholder="Name oder Firma suchen (gesamtes Adressbuch)" autocomplete="off">
+      <div id="res"></div>
+    </div>
+    <iframe id="vorschau" title="Vorschau der PDF-Liste"></iframe>
+  </div>
+</div>
+<div id="kontakt-modal-overlay" class="modal-overlay"><div class="modal-panel formular-schmal"><div id="kontakt-modal-inhalt"></div></div></div>
+<script src="/static/organigramm/liste.js?v={{ app_version }}"></script>
+{% endblock %}

@@ -8,6 +8,7 @@
     <h1>Organigramm {{ projekt.name }}</h1>
     <div class="org-status" id="status" role="status" aria-live="polite"></div>
   </div>
+  {% set aktiv = 'organigramm' %}{% include "_export_tabs.html" %}
   <div class="org-bar org-bar2">
     <div class="org-opts" role="group" aria-label="Anzeige in den Boxen">
       <span class="lbl">Anzeige:</span>

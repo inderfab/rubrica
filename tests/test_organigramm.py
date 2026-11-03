@@ -15,7 +15,7 @@ def _kontakt(conn, projekt_id, vorname, nachname, firma, funktion="", rolle="", 
 def test_export_seite_hat_organigramm_box(tmp_db):
     r = TestClient(app).get("/export")
     assert r.status_code == 200
-    assert "organigramm-link" in r.text
+    assert "vorschau-link" in r.text
 
 
 def test_organigramm_seite_und_unbekannter_ordner(tmp_db):
@@ -183,15 +183,45 @@ def test_zwischentext_behaelt_zeilenumbrueche(tmp_db):
     assert c.get(f"/export/organigramm/{pid}/daten").json()["stand"]["texte"]["architekt"]["t"] == "Zeile eins\nZeile zwei"
 
 
-def test_seite_enthaelt_kontakt_maske():
-    from fastapi.testclient import TestClient
-    from web.main import app
-    from db.connection import get_connection
-    conn = get_connection()
-    try:
-        pid = conn.execute("INSERT INTO projekte (name) VALUES ('999 Maske')").lastrowid
-        conn.commit()
-    finally:
-        conn.close()
+def test_seite_enthaelt_kontakt_maske(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "999 Maske")
     html = TestClient(app).get(f"/export/organigramm/{pid}").text
     assert 'id="kontakt-modal-inhalt"' in html
+
+
+def _listen_kontakt(conn, vorname, nachname, firma, funktion, pid):
+    kid = queries.create_kontakt(conn, {"vorname": vorname, "nachname": nachname, "firma": firma,
+                                        "funktionen": [{"funktion": funktion, "rolle": ""}]})
+    queries.set_kontakt_projekte(conn, kid, [pid])
+    return kid
+
+
+def test_liste_reihenfolge_ausgeblendet_und_pdf(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "215 Testprojekt")
+    a = _listen_kontakt(tmp_db, "Anna", "Muster", "Alpha AG", "292 Bauingenieur/in", pid)
+    b = _listen_kontakt(tmp_db, "Berta", "Beispiel", "Beta AG", "292 Bauingenieur/in", pid)
+    c = TestClient(app)
+    assert "Export 215 Testprojekt" in c.get(f"/export/liste/{pid}").text
+    d = c.get(f"/export/liste/{pid}/daten").json()
+    assert [p["id"] for p in d["gruppen"][0]["personen"]] == [a, b]
+    r = c.put(f"/export/liste/{pid}/daten", json={"reihenfolge": {"292 Bauingenieur/in": [b, a]},
+                                                  "ausgeblendet": [f"{a}|292 Bauingenieur/in"]})
+    assert r.status_code == 200
+    d = c.get(f"/export/liste/{pid}/daten").json()
+    assert [p["id"] for p in d["gruppen"][0]["personen"]] == [b, a]
+    assert [p["versteckt"] for p in d["gruppen"][0]["personen"]] == [False, True]
+    pdf = c.get(f"/export/liste/{pid}/pdf?dl=1")
+    assert pdf.content.startswith(b"%PDF")
+    assert "215_Testprojekt_Adressliste.pdf" in pdf.headers["content-disposition"]
+    assert c.put(f"/export/liste/{pid}/daten", json={"reihenfolge": {"x": ["a"]}}).status_code == 400
+    assert c.get("/export/liste/9999/daten").status_code == 404
+
+
+def test_liste_sortierung_im_generator():
+    kontakte = [{"id": 1, "nachname": "A", "firma": "X", "funktionen": [{"funktion": "292 Bau", "rolle": ""}]},
+                {"id": 2, "nachname": "B", "firma": "Y", "funktionen": [{"funktion": "292 Bau", "rolle": ""}]}]
+    from export import generator
+    ids = lambda **kw: [k["id"] for k in generator._sortiere_fuer_export(kontakte, **kw)]
+    assert ids() == [1, 2]
+    assert ids(reihenfolge={"292 Bau": [2, 1]}) == [2, 1]
+    assert ids(ausgeblendet=["1|292 Bau"]) == [2]

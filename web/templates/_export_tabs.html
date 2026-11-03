@@ -1,0 +1,5 @@
+{# Reiter der Export-Vorschau: erwartet projekt und aktiv ("organigramm" oder "liste") #}
+<nav class="org-tabs" aria-label="Export-Ansicht">
+  <a href="/export/organigramm/{{ projekt.id }}" class="{{ 'aktiv' if aktiv == 'organigramm' }}">Organigramm</a>
+  <a href="/export/liste/{{ projekt.id }}" class="{{ 'aktiv' if aktiv == 'liste' }}">Liste</a>
+</nav>

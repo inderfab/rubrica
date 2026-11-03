@@ -248,7 +248,7 @@
     s += '<text x="' + ocx + '" y="' + (bottom + 44) + '" text-anchor="middle" font-weight="700" fill="' + G + '">Ausführung</text>';
     var svg = $('#lines'); svg.setAttribute('width', STAGE_W); svg.setAttribute('height', stageH); svg.innerHTML = s;
     var d = new Date(), ds = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
-    $('#cap').innerHTML = 'Organigramm<br>' + esc(PNAME) + '<br>Stand ' + ds;
+    $('#cap').innerHTML = esc(PNAME) + '<br>' + ds;
     $('#prInfo').innerHTML = $('#cap').innerHTML;
     $('#cap').style.top = (bottom + 62) + 'px'; $('#cap').style.left = (OX + OW - 230) + 'px';
     var lg = $('#logo');

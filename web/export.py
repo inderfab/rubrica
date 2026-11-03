@@ -119,6 +119,7 @@ async def export_erzeugen(request: Request):
         kontakte = queries.list_kontakte(conn, projekt_id=ordner_id_int)
         # Projektspezifische Funktion/Rolle des Ordners hat im Export Vorrang vor der Voreinstellung
         kontakte = queries.wende_projektfunktionen_an(kontakte, ordner_id_int)
+        liste_stand = (queries.get_liste(conn, ordner_id_int) if ordner_id_int else None) or {}
     finally:
         conn.close()
 
@@ -137,6 +138,7 @@ async def export_erzeugen(request: Request):
                     privates_telefon_zeigen=bool(settings.get("export.privates_telefon_zeigen", False)),
                     private_email_zeigen=bool(settings.get("export.private_email_zeigen", False)),
                     privatadresse_zeigen=bool(settings.get("export.privatadresse_zeigen", False)),
+                    reihenfolge=liste_stand.get("reihenfolge"), ausgeblendet=liste_stand.get("ausgeblendet"),
                 ),
                 "application/pdf",
             )
