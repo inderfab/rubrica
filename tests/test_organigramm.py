@@ -181,3 +181,17 @@ def test_zwischentext_behaelt_zeilenumbrueche(tmp_db):
     stand = {"manuell": {}, "reihenfolge": {}, "anzeige": {}, "texte": {"architekt": {"t": "Zeile eins\nZeile zwei"}}}
     assert c.put(f"/export/organigramm/{pid}/daten", json=stand).json() == {"ok": True}
     assert c.get(f"/export/organigramm/{pid}/daten").json()["stand"]["texte"]["architekt"]["t"] == "Zeile eins\nZeile zwei"
+
+
+def test_seite_enthaelt_kontakt_maske():
+    from fastapi.testclient import TestClient
+    from web.main import app
+    from db.connection import get_connection
+    conn = get_connection()
+    try:
+        pid = conn.execute("INSERT INTO projekte (name) VALUES ('999 Maske')").lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    html = TestClient(app).get(f"/export/organigramm/{pid}").text
+    assert 'id="kontakt-modal-inhalt"' in html

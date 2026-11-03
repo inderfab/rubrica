@@ -120,7 +120,7 @@
      steht ein Platz fuer einen frei waehlbaren Zwischentext (am Bildschirm als kleines +, nicht im Druck). */
   function slotHTML(k, key) {
     var t = state.texte[k] && state.texte[k][key];
-    return '<div class="slot" data-box="' + k + '" data-line="' + key + '">' + (t ? (/^-{3,}$/.test(t.trim()) ? '<div class="ztext zlinie"><hr></div>' : '<div class="ztext">' + esc(t) + '</div>') : '<span class="plus" title="Text einfügen">+</span>') + '</div>';
+    return '<div class="slot" data-box="' + k + '" data-line="' + key + '">' + (t ? '<div class="ztext">' + t.split('\n').map(function (l) { return /^\s*-{3,}\s*$/.test(l) ? '<hr class="zlinie">' : '<div class="zz">' + (esc(l) || '&#8203;') + '</div>'; }).join('') + '</div>' : '<span class="plus" title="Text einfügen">+</span>') + '</div>';
   }
   function personHTML(id, k) {
     var c = contacts[id]; if (!c) return '';
@@ -460,11 +460,32 @@
     });
     inp.addEventListener('blur', function () { commit(true); });
   }
+  /* Person anklicken: das Kontaktformular von Rubrica oeffnet sich als Maske; nach dem Speichern werden die Kontakte neu geladen */
+  var kmOverlay = $('#kontakt-modal-overlay'), kmInhalt = $('#kontakt-modal-inhalt');
+  window.rubricaModalSchliessen = function () { kmOverlay.classList.remove('sichtbar'); kmInhalt.innerHTML = ''; };
+  kmOverlay.addEventListener('click', function (e) { if (e.target === kmOverlay) window.rubricaModalSchliessen(); });
+  function openKontakt(id) {
+    fetch('/kontakte/' + id + '/bearbeiten-flyover?ordner_id=' + encodeURIComponent(PID))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (h) { kmInhalt.innerHTML = h; kmOverlay.classList.add('sichtbar'); })
+      .catch(function () { setStatus('Kontakt konnte nicht geladen werden.'); });
+  }
+  kmInhalt.addEventListener('submit', function (e) {
+    var f = e.target; e.preventDefault();
+    fetch(f.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(f)) })
+      .then(function (r) {
+        if (!r.ok || !r.redirected) { setStatus('Nicht gespeichert – Name/Firma und Funktion sind Pflicht.'); return null; }
+        return fetch(BASE + '/daten').then(function (r2) { return r2.json(); });
+      })
+      .then(function (d) { if (!d) return; addContacts(d.kontakte); window.rubricaModalSchliessen(); changed(); setStatus('Kontakt gespeichert.'); })
+      .catch(function () { setStatus('Speichern fehlgeschlagen.'); });
+  });
   stage.addEventListener('click', function (e) {
     var sl = e.target.closest('.slot');
     if (sl) { e.stopPropagation(); if (!e.target.closest('.zin')) editSlot(sl); return; }
     var b = e.target.closest('[data-k]'); if (!b) return;
     var p = e.target.closest('.pp');
+    if (p) { openKontakt(+p.getAttribute('data-id')); return; }
     openPanel(b.getAttribute('data-k'), p ? +p.getAttribute('data-id') : null);
   });
   $('#pRemoveBox').addEventListener('click', function () {
