@@ -36,11 +36,11 @@
 #stage .box:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 #b-auftraggeber { background: var(--box-ag) !important; }
 #b-architekt { background: var(--box-arch) !important; }
-/* Alle Schriften in einer Box gleich gross; nur der Titel (Funktion) ist etwas kräftiger */
+/* Alle Schriften in einer Box gleich gross (20 px); nur der Titel ist kräftiger, die Firma 75 % (15 px) */
 #stage .box *, #stage .model .asg * { font-size: 20px; line-height: 1.25; }
 .box .ph { white-space: pre-line; }
 .box .ti { font-weight: 500; }
-.box .fi { margin-top: 2px; }
+#stage .box .fi, #stage .model .asg .fi { font-size: 15px; line-height: 1.25; margin-top: 1px; }
 .pp { padding: 1px 6px; border-radius: 3px; cursor: grab; position: relative; max-width: 100%; }
 .pp .fu { color: #444; }
 .pp.dragging { opacity: .35; }

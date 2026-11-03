@@ -67,7 +67,7 @@
   window.addEventListener('pagehide', function () { if (dirty) { clearTimeout(saveT); flush(); } });
 
   /* ---------- Darstellung ---------- */
-  /* Boxinhalt: Funktion (Boxtitel), dann je Firma die Firma und darunter ihre Personen. Nach jeder Zeile
+  /* Boxinhalt: Funktion (Boxtitel), dann je Firma ihre Personen und darunter einmal die Firma. Nach jeder Zeile
      steht ein Platz fuer einen frei wählbaren Zwischentext (auf dem Bildschirm als kleines + sichtbar). */
   function slotHTML(k, key) {
     var t = state.texte[k] && state.texte[k][key];
@@ -86,8 +86,9 @@
       var firma = contacts[ids[i]].firma, j = i, named = false, first = ids[i];
       var runHTML = '';
       while (j < ids.length && contacts[ids[j]].firma === firma) { if (nameOf(contacts[ids[j]])) named = true; runHTML += personHTML(ids[j], k); j++; }
-      if (state.anzeige.firma && firma && named) h += '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first);
       h += runHTML;
+      // Firma einmal pro Gruppe aufeinanderfolgender Personen derselben Firma, unter den Namen
+      if (state.anzeige.firma && firma && named) h += '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first);
       i = j;
     }
     return h;
