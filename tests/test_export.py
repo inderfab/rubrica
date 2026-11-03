@@ -736,3 +736,9 @@ def test_bkp_zellen_text_bricht_lange_funktion_an_schraegstrich_statt_im_wort():
         assert pdfmetrics.stringWidth(zeile, "Helvetica", 8) <= breite - 8
     # passt in die Spalte: unveraendert; Nummer bleibt eine eigene Zeile
     assert generator._bkp_zellen_text("292 Bauingenieur/in", 200) == "292<br/>Bauingenieur/in"
+
+
+def test_adressliste_dateiname_mit_projektnummer():
+    from web.export import _adressliste_basisname
+    assert _adressliste_basisname("215 Flurhofstrasse") == "215_Flurhofstrasse_Adressliste"
+    assert _adressliste_basisname("Alle Kontakte") == "Alle_Kontakte_Adressliste"

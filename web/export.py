@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 import re
 import zipfile
-from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -24,6 +23,14 @@ log = logging.getLogger(__name__)
 def _dateiname_sicher(text: str) -> str:
     text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE).strip().replace(" ", "_")
     return text or "Export"
+
+
+def _adressliste_basisname(ordner_name: str) -> str:
+    """PrjNr_PrjName_Adressliste; die Projektnummer ist das erste Wort des Ordnernamens, falls es mit einer Ziffer beginnt."""
+    m = re.match(r"\s*(\d[\w.-]*)\s+(.+)$", ordner_name)
+    nr, name = (m.group(1), m.group(2)) if m else ("", ordner_name)
+    teile = [_dateiname_sicher(t) for t in (nr, name) if t]
+    return "_".join(teile + ["Adressliste"])
 
 
 LOGO_ERLAUBTE_ENDUNGEN = {".png", ".jpg", ".jpeg", ".gif"}
@@ -115,8 +122,7 @@ async def export_erzeugen(request: Request):
     finally:
         conn.close()
 
-    basisname = _dateiname_sicher(ordner_name)
-    datum = datetime.now().strftime("%Y-%m-%d")
+    basisname = _adressliste_basisname(ordner_name)
 
     firmenname = settings.get("export.firmenname", "") or ""
     logo = settings.logo_pfad()
@@ -124,7 +130,7 @@ async def export_erzeugen(request: Request):
     try:
         dateien = {}
         if "pdf" in formate:
-            dateien[f"{basisname}_{datum}.pdf"] = (
+            dateien[f"{basisname}.pdf"] = (
                 generator.kontakte_pdf(
                     ordner_name, kontakte, firmenname=firmenname,
                     logo_pfad=str(logo) if logo else "",
@@ -135,7 +141,7 @@ async def export_erzeugen(request: Request):
                 "application/pdf",
             )
         if "csv" in formate:
-            dateien[f"{basisname}_{datum}.csv"] = (
+            dateien[f"{basisname}.csv"] = (
                 generator.kontakte_csv(
                     kontakte,
                     privates_telefon_zeigen=bool(settings.get("export.privates_telefon_zeigen", False)),
@@ -145,7 +151,7 @@ async def export_erzeugen(request: Request):
                 "text/csv",
             )
         if "vcard" in formate:
-            dateien[f"{basisname}_{datum}.vcf"] = (generator.kontakte_vcard(kontakte), "text/vcard")
+            dateien[f"{basisname}.vcf"] = (generator.kontakte_vcard(kontakte), "text/vcard")
     except Exception:
         # Nutzer-Meldung: "Alle Kontakte" (kein Ordner gewaehlt) ergab einen nackten
         # "Internal Server Error" ohne jeden Anhaltspunkt. Vollstaendiger Traceback
@@ -171,7 +177,7 @@ async def export_erzeugen(request: Request):
         for dateiname, (inhalt, _media_type) in dateien.items():
             zf.writestr(dateiname, inhalt)
 
-    dateiname = f"{basisname}_{datum}.zip"
+    dateiname = f"{basisname}.zip"
     return Response(
         content=puffer.getvalue(),
         media_type="application/zip",

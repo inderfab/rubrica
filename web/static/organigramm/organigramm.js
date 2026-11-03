@@ -120,7 +120,7 @@
      steht ein Platz fuer einen frei waehlbaren Zwischentext (am Bildschirm als kleines +, nicht im Druck). */
   function slotHTML(k, key) {
     var t = state.texte[k] && state.texte[k][key];
-    return '<div class="slot" data-box="' + k + '" data-line="' + key + '">' + (t ? '<div class="ztext">' + esc(t) + '</div>' : '<span class="plus" title="Text einfügen">+</span>') + '</div>';
+    return '<div class="slot" data-box="' + k + '" data-line="' + key + '">' + (t ? (/^-{3,}$/.test(t.trim()) ? '<div class="ztext zlinie"><hr></div>' : '<div class="ztext">' + esc(t) + '</div>') : '<span class="plus" title="Text einfügen">+</span>') + '</div>';
   }
   function personHTML(id, k) {
     var c = contacts[id]; if (!c) return '';

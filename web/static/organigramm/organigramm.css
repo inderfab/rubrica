@@ -56,6 +56,8 @@
 .slot .plus { position: absolute; left: -9px; top: -9px; width: 16px; height: 16px; line-height: 15px !important; font-size: 14px !important; text-align: center; border-radius: 50%; color: #555; background: rgba(255,255,255,.55); opacity: .35; cursor: pointer; }
 .slot .plus:hover { opacity: 1; }
 .slot .ztext { padding: 1px 6px; cursor: text; white-space: pre-line; }
+.slot .zlinie { padding: 4px 6px; }
+.slot .zlinie hr { border: 0; border-top: 1px solid currentColor; margin: 0; }
 .slot .zin { width: 100%; resize: none; overflow: hidden; font: inherit; font-size: 18px; line-height: 1.25; padding: 2px 6px; box-sizing: border-box; border: 1px solid #111; border-radius: 3px; background: #fff; text-align: center; }
 #logo { position: absolute; right: 0; top: 0; max-width: 260px; max-height: 90px; z-index: 0; }
 #cap { text-align: left; }
