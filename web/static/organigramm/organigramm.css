@@ -26,21 +26,20 @@
 #stage { position: relative; width: 1090px; transform-origin: 0 0; font-family: var(--org-font); color: var(--ink); }
 #lines { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; overflow: visible; }
 #lines text { font-family: var(--org-font); font-size: 24px; }
-#cap { position: absolute; left: 806px; top: 0; font-size: 14px; color: #111; line-height: 1.45; z-index: 0; }
+#cap { position: absolute; left: 870px; top: 0; font-size: 14px; color: #111; line-height: 1.45; z-index: 0; }
 
 #stage .box {
   position: absolute; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
-  text-align: center; min-height: 50px; padding: 10px 14px; border-radius: 4px;
-  background: var(--box); font-size: 20px; line-height: 1.25; cursor: pointer; overflow-wrap: anywhere; hyphens: auto;
+  text-align: center; min-height: 50px; padding: 10px 16px; border-radius: 4px;
+  background: var(--box); font-size: 18px; line-height: 1.25; cursor: pointer; overflow-wrap: break-word;
 }
 #stage .box:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 #b-auftraggeber { background: var(--box-ag) !important; }
 #b-architekt { background: var(--box-arch) !important; }
-/* Alle Schriften in einer Box gleich gross (20 px); nur der Titel ist kräftiger, die Firma 75 % (15 px) */
-#stage .box *, #stage .model .asg * { font-size: 20px; line-height: 1.25; }
-.box .ph { white-space: pre-line; }
-.box .ti { font-weight: 500; }
-#stage .box .fi, #stage .model .asg .fi { font-size: 15px; line-height: 1.25; margin-top: 1px; }
+/* Schriftgrössen: Funktion (Boxtitel) 24 px kräftig; Firma, Namen und Zwischentexte 75 % davon (18 px) */
+#stage .box *, #stage .model .asg * { font-size: 18px; line-height: 1.25; }
+#stage .box .ti { font-size: 24px; font-weight: 500; line-height: 1.2; margin-bottom: 2px; }
+.box .fi { margin-top: 3px; }
 .pp { padding: 1px 6px; border-radius: 3px; cursor: grab; position: relative; max-width: 100%; }
 .pp .fu { color: #444; }
 .pp.dragging { opacity: .35; }
@@ -51,7 +50,7 @@
 .slot .plus { position: absolute; left: -9px; top: -9px; width: 16px; height: 16px; line-height: 15px !important; font-size: 14px !important; text-align: center; border-radius: 50%; color: #555; background: rgba(255,255,255,.55); opacity: .35; cursor: pointer; }
 .slot .plus:hover { opacity: 1; }
 .slot .ztext { padding: 1px 6px; cursor: text; }
-.slot .zin { width: 100%; font: inherit; font-size: 20px; padding: 2px 6px; box-sizing: border-box; border: 1px solid #111; border-radius: 3px; background: #fff; text-align: center; }
+.slot .zin { width: 100%; font: inherit; font-size: 18px; padding: 2px 6px; box-sizing: border-box; border: 1px solid #111; border-radius: 3px; background: #fff; text-align: center; }
 #logo { position: absolute; right: 0; top: 0; max-width: 260px; max-height: 90px; z-index: 0; }
 #cap { text-align: left; }
 
@@ -60,8 +59,7 @@
 .model { width: 100%; color: var(--grey); font-size: 24px; line-height: 1.1; padding: 10px 6px; border-radius: 10px; cursor: pointer; margin-bottom: 30px; }
 .model:hover { background: rgba(0,0,0,0.05); }
 .model .lab { white-space: pre-line; }
-.model .asg { margin-top: 10px; font-size: 20px; color: #555; }
-.model .asg .pp .nm { font-size: 20px; }
+.model .asg { margin-top: 10px; color: #555; }
 
 #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100%); z-index: 20; background: #fff; border-left: 1px solid #bdbdbd; box-shadow: -8px 0 24px rgba(0,0,0,.12); display: flex; flex-direction: column; font-size: 14px; }
 #panel[hidden] { display: none; }

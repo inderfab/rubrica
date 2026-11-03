@@ -19,7 +19,7 @@ router = APIRouter()
 
 _SCHLUESSEL = re.compile(r"^[a-z0-9_]{1,40}$")
 _ZEILE = re.compile(r"^[tfp][0-9]{0,12}$")
-_ANZEIGE = ("role", "name", "firma", "funktion")
+_ANZEIGE = ("firma", "funktion")
 MAX_BYTES = 200_000
 
 
@@ -28,32 +28,42 @@ def _projekt(conn, projekt_id: int) -> Optional[dict]:
     return dict(row) if row else None
 
 
+def _schluessel_liste(werte: object) -> Optional[list]:
+    if not isinstance(werte, list):
+        return None
+    if not all(isinstance(w, str) and _SCHLUESSEL.match(w) for w in werte):
+        return None
+    return list(dict.fromkeys(werte))
+
+
 def _bereinige(daten: object) -> Optional[dict]:
-    """Prueft/normalisiert den vom Browser gesendeten Stand; None bei ungueltiger Form."""
+    """Prueft/normalisiert den vom Browser gesendeten Stand; None bei ungueltiger Form.
+    Stand (v2): manuelle Zuordnung je Kontakt (ueberschreibt die Ableitung aus der Funktion), Reihenfolge je
+    Box, ausgeblendete Boxen, Anzeige-Optionen und Zwischentexte. Kontakte nur ueber ihre ID."""
     if not isinstance(daten, dict):
         return None
-    zuordnung = daten.get("zuordnung")
-    boxen = daten.get("boxen")
-    anzeige = daten.get("anzeige")
-    if not isinstance(zuordnung, dict) or not isinstance(boxen, list) or not isinstance(anzeige, dict):
+    manuell, reihenfolge = daten.get("manuell", {}), daten.get("reihenfolge", {})
+    anzeige, texte = daten.get("anzeige"), daten.get("texte", {})
+    if not all(isinstance(x, dict) for x in (manuell, reihenfolge, anzeige, texte)):
         return None
-    sauber_z = {}
-    for k, ids in zuordnung.items():
-        if not isinstance(k, str) or not _SCHLUESSEL.match(k) or not isinstance(ids, list):
+    sauber_m = {}
+    for kid, boxen in manuell.items():
+        liste = _schluessel_liste(boxen)
+        if not isinstance(kid, str) or not kid.isdigit() or len(kid) > 12 or liste is None:
             return None
-        pruefe = []
-        for i in ids:
-            if isinstance(i, bool) or not isinstance(i, int):
-                return None
-            if i not in pruefe:
-                pruefe.append(i)
-        sauber_z[k] = pruefe
-    sauber_b = [b for b in boxen if isinstance(b, str) and _SCHLUESSEL.match(b)]
+        sauber_m[kid] = liste
+    sauber_r = {}
+    for box, ids in reihenfolge.items():
+        if not isinstance(box, str) or not _SCHLUESSEL.match(box) or not isinstance(ids, list):
+            return None
+        if any(isinstance(i, bool) or not isinstance(i, int) for i in ids):
+            return None
+        sauber_r[box] = list(dict.fromkeys(ids))
+    ausgeblendet = _schluessel_liste(daten.get("ausgeblendet", []))
+    if ausgeblendet is None:
+        return None
     sauber_a = {k: bool(anzeige.get(k)) for k in _ANZEIGE}
     # Zwischentexte: {box: {zeilen-schluessel: text}}, Schluessel «t» (Titel), «f<id>» (Firma), «p<id>» (Person)
-    texte = daten.get("texte", {})
-    if not isinstance(texte, dict):
-        return None
     sauber_t = {}
     for box, zeilen in texte.items():
         if not isinstance(box, str) or not _SCHLUESSEL.match(box) or not isinstance(zeilen, dict):
@@ -63,7 +73,8 @@ def _bereinige(daten: object) -> Optional[dict]:
                 return None
             if text.strip():
                 sauber_t.setdefault(box, {})[key] = text.strip()[:300]
-    return {"v": 1, "zuordnung": sauber_z, "boxen": sauber_b, "anzeige": sauber_a, "texte": sauber_t}
+    return {"v": 2, "manuell": sauber_m, "reihenfolge": sauber_r, "ausgeblendet": ausgeblendet,
+            "anzeige": sauber_a, "texte": sauber_t}
 
 
 @router.get("/export/organigramm/{projekt_id}")
@@ -92,12 +103,6 @@ def organigramm_daten(projekt_id: int):
         stand = queries.get_organigramm(conn, projekt_id)
         kontakte = queries.organigramm_projekt_kontakte(conn, projekt_id)
         bekannt = {k["id"] for k in kontakte}
-        # Zugeordnete Kontakte, die nicht (mehr) im Ordner sind, bleiben sichtbar, solange sie
-        # im Adressbuch existieren; geloeschte Kontakte fallen hier stillschweigend weg.
-        extra = []
-        if stand:
-            extra = [i for ids in stand.get("zuordnung", {}).values() for i in ids if i not in bekannt]
-        kontakte += queries.organigramm_kontakte_nach_ids(conn, sorted(set(extra)), projekt_id)
     finally:
         conn.close()
     for k in kontakte:

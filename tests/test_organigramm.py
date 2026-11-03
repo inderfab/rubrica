@@ -41,23 +41,27 @@ def test_speichern_und_laden_mit_reihenfolge(tmp_db):
     pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
     a = _kontakt(tmp_db, pid, "Anna", "Muster", "Muster AG")
     b = _kontakt(tmp_db, pid, "Beat", "Beispiel", "Muster AG")
-    stand = {"v": 1, "zuordnung": {"architekt": [b, a]}, "boxen": ["bauingenieur"],
-             "anzeige": {"role": False, "firma": True, "funktion": True}}
+    stand = {"v": 2, "manuell": {str(a): ["architekt"]}, "reihenfolge": {"architekt": [b, a]}, "ausgeblendet": ["bauphysik"],
+             "anzeige": {"firma": True, "funktion": True}, "texte": {"architekt": {"t": "Text", "pZ": "x"}}}
     c = TestClient(app)
-    assert c.put(f"/export/organigramm/{pid}/daten", json=stand).json() == {"ok": True}
+    assert c.put(f"/export/organigramm/{pid}/daten", json={**stand, "texte": {"architekt": {"t": "Text"}}}).json() == {"ok": True}
     geladen = c.get(f"/export/organigramm/{pid}/daten").json()["stand"]
-    assert geladen["zuordnung"]["architekt"] == [b, a]
+    assert geladen["reihenfolge"]["architekt"] == [b, a]
+    assert geladen["manuell"] == {str(a): ["architekt"]} and geladen["ausgeblendet"] == ["bauphysik"]
     assert geladen["anzeige"]["funktion"] is True
 
 
 def test_ungueltige_daten_werden_abgelehnt(tmp_db):
-    pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
+    pid = queries.get_or_create_projekt(tmp_db, "Emmenhof")
     c = TestClient(app)
-    base = {"zuordnung": {}, "boxen": [], "anzeige": {}}
+    base = {"manuell": {}, "reihenfolge": {}, "anzeige": {}}
     for schlecht in (
-        {**base, "zuordnung": {"architekt": ["x"]}},          # Freitext statt Kontakt-ID
-        {**base, "zuordnung": {"../x": [1]}},                  # ungueltiger Schluessel
-        {**base, "zuordnung": []},
+        {**base, "reihenfolge": {"architekt": ["x"]}},         # Freitext statt Kontakt-ID
+        {**base, "reihenfolge": {"../x": [1]}},                # ungueltiger Schluessel
+        {**base, "manuell": {"abc": ["architekt"]}},           # Kontakt-ID muss eine Zahl sein
+        {**base, "manuell": {"1": ["Gross Schrift"]}},         # ungueltiger Boxschluessel
+        {**base, "ausgeblendet": "x"},
+        {**base, "manuell": []},
         [],
     ):
         assert c.put(f"/export/organigramm/{pid}/daten", json=schlecht).status_code == 400
@@ -68,7 +72,7 @@ def test_geloeschter_kontakt_bleibt_nicht_im_organigramm(tmp_db):
     pid = queries.get_or_create_projekt(tmp_db, "Testprojekt")
     a = _kontakt(tmp_db, pid, "Anna", "Weg", "X AG")
     c = TestClient(app)
-    c.put(f"/export/organigramm/{pid}/daten", json={"zuordnung": {"architekt": [a, 4242]}, "boxen": [], "anzeige": {}})
+    c.put(f"/export/organigramm/{pid}/daten", json={"manuell": {str(a): ["architekt"]}, "reihenfolge": {"architekt": [a, 4242]}, "anzeige": {}})
     with tmp_db:
         tmp_db.execute("DELETE FROM kontakte WHERE id = ?", (a,))
     d = c.get(f"/export/organigramm/{pid}/daten").json()

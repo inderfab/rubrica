@@ -475,3 +475,17 @@ label.ankreuz { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9r
 .tel-row.wert-neu, .mail-row.wert-neu { border-left: 3px solid #d97706; padding-left: 0.5rem; }
 input.wert-neu, textarea.wert-neu { border-color: #d97706; background: #fffbf3; }
 input.wert-bestehend { border-color: #bcd9c4; }
+
+
+/* Kontakt-Bearbeiten-Fenster: breiter, damit Funktion/Rolle/Ordner ohne Scrollen lesbar sind */
+.modal-panel { width: min(1100px, calc(100vw - 2rem)); max-width: none; overflow-x: hidden; }
+.modal-panel .tel-row, .modal-panel .mail-row { align-items: center; }
+.modal-panel .tel-row input, .modal-panel .mail-row input, .modal-panel .tel-row select, .modal-panel .mail-row select { min-width: 0; }
+.modal-panel .tel-row .combobox { flex: 1 1 0; min-width: 0; }
+.modal-panel .tel-row > input { flex: 1 1 0; }
+.modal-panel .projektfunktion-row .combobox { flex: 2 1 0; }
+.modal-panel .projektfunktion-row > input { flex: 1.4 1 0; }
+.modal-panel .projektfunktion-row > select { flex: 1.6 1 0; }
+.modal-panel .tel-row > select { flex: 0 0 auto; }
+.modal-panel .projektfunktion-row > select { flex: 1.6 1 0; }
+.modal-panel .tel-row > button { flex: 0 0 auto; }
