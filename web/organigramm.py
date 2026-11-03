@@ -19,7 +19,7 @@ router = APIRouter()
 
 _SCHLUESSEL = re.compile(r"^[a-z0-9_]{1,40}$")
 _ZEILE = re.compile(r"^[tfp][0-9]{0,12}$")
-_ANZEIGE = ("firma", "rolle")
+_ANZEIGE = ("firma", "firma_ag", "rolle")
 MAX_BYTES = 200_000
 
 

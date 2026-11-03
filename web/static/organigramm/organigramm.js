@@ -128,6 +128,8 @@
     return '<div class="pp" draggable="true" data-id="' + id + '" data-box="' + k + '"><div class="nm">' + esc(nameOf(c) || c.firma) +
       (fu ? ' <span class="fu">(' + esc(fu) + ')</span>' : '') + '</div></div>' + slotHTML(k, 'p' + id);
   }
+  /* Firma je Boxart ein-/ausblendbar: «firma_ag» für den Auftraggeber, «firma» für Architekt und Planer (Auftragnehmer) */
+  function firmaAn(k) { return k === 'auftraggeber' ? state.anzeige.firma_ag : state.anzeige.firma; }
   function listHTML(k, mitTitel) {
     var ids = list(k).filter(function (i) { return contacts[i]; }), h = '', i = 0;
     if (mitTitel) h += '<div class="ti">' + esc(titleOf(k)) + '</div>' + slotHTML(k, 't');
@@ -135,7 +137,7 @@
       var firma = contacts[ids[i]].firma, j = i, named = false, first = ids[i], run = '';
       while (j < ids.length && contacts[ids[j]].firma === firma) { if (nameOf(contacts[ids[j]])) named = true; run += personHTML(ids[j], k); j++; }
       // Gruppe = Firma (etwas grösser, kräftig) und darunter ihre Personen; Gruppen sind durch eine feine Linie getrennt
-      h += '<div class="grp">' + (state.anzeige.firma && firma && named ? '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first) : '') + run + '</div>';
+      h += '<div class="grp">' + (firmaAn(k) && firma && named ? '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first) : '') + run + '</div>';
       i = j;
     }
     return h;
@@ -198,7 +200,7 @@
       eff[k].forEach(function (id) {
         var c = contacts[id]; if (!c) return;
         var fu = state.anzeige.rolle ? funkText(c, k) : '';
-        max = Math.max(max, textW(c.firma || '', '500 20px ' + fam), textW(nameOf(c) + (fu ? ' (' + fu + ')' : ''), '400 18px ' + fam));
+        max = Math.max(max, firmaAn(k) ? textW(c.firma || '', '500 20px ' + fam) : 0, textW(nameOf(c) + (fu ? ' (' + fu + ')' : ''), '400 18px ' + fam));
       });
     });
     PW = Math.min(620, Math.max(430, Math.ceil((max + 56) / 10) * 10)); AW = PW; PX = 60;
@@ -500,10 +502,10 @@
     state.ausgeblendet = state.ausgeblendet.filter(function (x) { return x !== k; });
     save(); build(); openPanel(k);
   });
-  [['showFirma', 'firma'], ['showRolle', 'rolle']].forEach(function (p) {
+  [['showFirmaAG', 'firma_ag'], ['showFirma', 'firma'], ['showRolle', 'rolle']].forEach(function (p) {
     $('#' + p[0]).addEventListener('change', function (e) { state.anzeige[p[1]] = e.target.checked; save(); build(); });
   });
-  function syncOpts() { [['showFirma', 'firma'], ['showRolle', 'rolle']].forEach(function (p) { $('#' + p[0]).checked = !!state.anzeige[p[1]]; }); }
+  function syncOpts() { [['showFirmaAG', 'firma_ag'], ['showFirma', 'firma'], ['showRolle', 'rolle']].forEach(function (p) { $('#' + p[0]).checked = !!state.anzeige[p[1]]; }); }
   $('#showWeitere').addEventListener('change', function (e) { state.weitere = e.target.checked; save(); build(); });
   var ra = $('#reassign'), raT;
   ra.addEventListener('click', function () {
@@ -524,7 +526,7 @@
     // Staende aelterer Versionen (feste Zuordnung je Box) werden verworfen; Anzeige und Texte bleiben
     state = {
       manuell: s.manuell || {}, reihenfolge: s.reihenfolge || {}, ausgeblendet: s.ausgeblendet || [],
-      anzeige: Object.assign({ firma: true, rolle: true }, s.anzeige), texte: s.texte || {}, weitere: s.weitere === undefined ? null : s.weitere
+      anzeige: Object.assign({ firma: true, firma_ag: true, rolle: true }, s.anzeige), texte: s.texte || {}, weitere: s.weitere === undefined ? null : s.weitere
     };
     syncOpts(); build();
     if (neu) save(true); else setStatus('Änderungen werden automatisch gespeichert.');
