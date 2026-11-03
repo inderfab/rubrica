@@ -110,6 +110,8 @@ async def export_erzeugen(request: Request):
         else:
             ordner_name = "Alle Kontakte"
         kontakte = queries.list_kontakte(conn, projekt_id=ordner_id_int)
+        # Projektspezifische Funktion/Rolle des Ordners hat im Export Vorrang vor der Voreinstellung
+        kontakte = queries.wende_projektfunktionen_an(kontakte, ordner_id_int)
     finally:
         conn.close()
 

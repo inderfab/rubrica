@@ -52,7 +52,7 @@
   /* ---------- Speichern ---------- */
   var saveT = null, dirty = false;
   function setStatus(t) { $('#status').textContent = t; }
-  function payload() { return JSON.stringify({ v: 1, zuordnung: state.zuordnung, boxen: state.boxen, anzeige: state.anzeige }); }
+  function payload() { return JSON.stringify({ v: 1, zuordnung: state.zuordnung, boxen: state.boxen, anzeige: state.anzeige, texte: state.texte }); }
   function save(now) {
     dirty = true; setStatus('Ungespeicherte Änderungen …');
     clearTimeout(saveT);
@@ -67,18 +67,27 @@
   window.addEventListener('pagehide', function () { if (dirty) { clearTimeout(saveT); flush(); } });
 
   /* ---------- Darstellung ---------- */
+  /* Boxinhalt: Funktion (Boxtitel), dann je Firma die Firma und darunter ihre Personen. Nach jeder Zeile
+     steht ein Platz fuer einen frei wählbaren Zwischentext (auf dem Bildschirm als kleines + sichtbar). */
+  function slotHTML(k, key) {
+    var t = state.texte[k] && state.texte[k][key];
+    return '<div class="slot" data-box="' + k + '" data-line="' + key + '">' + (t ? '<div class="ztext">' + esc(t) + '</div>' : '<span class="plus" title="Text einfügen">+</span>') + '</div>';
+  }
   function personHTML(id, k) {
     var c = contacts[id]; if (!c) return '';
     var n = nameOf(c), fu = state.anzeige.funktion ? funkText(c, k) : '';
     return '<div class="pp" draggable="true" data-id="' + id + '" data-box="' + k + '"><div class="nm">' + esc(n || c.firma) + '</div>' +
-      (fu ? '<div class="fu">' + esc(fu) + '</div>' : '') + '</div>';
+      (fu ? '<div class="fu">' + esc(fu) + '</div>' : '') + '</div>' + slotHTML(k, 'p' + id);
   }
-  function listHTML(k) {
+  function listHTML(k, mitTitel) {
     var ids = state.zuordnung[k].filter(function (i) { return contacts[i]; }), h = '', i = 0;
+    if (mitTitel) h += '<div class="ti">' + esc(titel(k)) + '</div>' + slotHTML(k, 't');
     while (i < ids.length) {
-      var firma = contacts[ids[i]].firma, j = i, named = false;
-      while (j < ids.length && contacts[ids[j]].firma === firma) { if (nameOf(contacts[ids[j]])) named = true; h += personHTML(ids[j], k); j++; }
-      if (state.anzeige.firma && firma && named) h += '<div class="fi">' + esc(firma) + '</div>';
+      var firma = contacts[ids[i]].firma, j = i, named = false, first = ids[i];
+      var runHTML = '';
+      while (j < ids.length && contacts[ids[j]].firma === firma) { if (nameOf(contacts[ids[j]])) named = true; runHTML += personHTML(ids[j], k); j++; }
+      if (state.anzeige.firma && firma && named) h += '<div class="fi">' + esc(firma) + '</div>' + slotHTML(k, 'f' + first);
+      h += runHTML;
       i = j;
     }
     return h;
@@ -91,14 +100,14 @@
       b.className = 'box dz'; b.id = 'b-' + k; b.setAttribute('data-k', k); b.tabIndex = 0; b.setAttribute('role', 'button');
       b.setAttribute('aria-label', titel(k) + ' bearbeiten');
       var has = state.zuordnung[k].some(function (i) { return contacts[i]; });
-      b.innerHTML = has ? (state.anzeige.role ? '<div class="rl">' + esc(titel(k)) + '</div>' : '') + listHTML(k) : '<span class="ph">' + esc(TITLES[k]) + '</span>';
+      b.innerHTML = has ? listHTML(k, true) : '<span class="ph">' + esc(TITLES[k]) + '</span>';
       stage.appendChild(b);
     });
     var a = document.createElement('div'); a.id = 'ausf';
     var h = '<div class="mm">mögliche Modelle:</div>';
     ['ausf1', 'ausf2'].forEach(function (k) {
       var has = state.zuordnung[k].some(function (i) { return contacts[i]; });
-      h += '<div class="model dz" data-k="' + k + '" id="b-' + k + '" tabindex="0" role="button"><div class="lab">' + esc(TITLES[k]) + '</div>' + (has ? '<div class="asg">' + listHTML(k) + '</div>' : '') + '</div>';
+      h += '<div class="model dz" data-k="' + k + '" id="b-' + k + '" tabindex="0" role="button"><div class="lab">' + esc(TITLES[k]) + '</div>' + (has ? '<div class="asg">' + listHTML(k, false) + '</div>' : '') + '</div>';
     });
     a.innerHTML = h; stage.appendChild(a);
     renderTray(); renderAddRole(); layout();
@@ -155,7 +164,11 @@
     s += '<text x="602" y="' + (bottom + 44) + '" text-anchor="middle" font-weight="700" fill="' + G + '">Ausführung</text>';
     var svg = $('#lines'); svg.setAttribute('width', STAGE_W); svg.setAttribute('height', stageH); svg.innerHTML = s;
     var d = new Date(), ds = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
-    $('#cap').innerHTML = 'Projektorganisation<br><b style="font-weight:500;color:#111">' + esc(PNAME) + '</b> · Stand ' + ds;
+    $('#cap').innerHTML = 'Organigramm<br>' + esc(PNAME) + '<br>Stand ' + ds;
+    $('#cap').style.top = (stageH - 78) + 'px';
+    var lg = $('#logo');
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { fit(); });
+    if (root.getAttribute('data-logo')) { if (!lg.getAttribute('src')) lg.src = '/export/logo'; lg.hidden = false; } else lg.hidden = true;
     fit();
   }
   function fit(mode) {
@@ -320,7 +333,23 @@
   });
   $('#pClose').addEventListener('click', closePanel);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); if ((e.key === 'Enter') && e.target.classList && e.target.classList.contains('dz') && e.target.id !== 'tray') openPanel(e.target.getAttribute('data-k')); });
+  function editSlot(slot) {
+    var k = slot.getAttribute('data-box'), key = slot.getAttribute('data-line'), cur0 = (state.texte[k] && state.texte[k][key]) || '';
+    slot.innerHTML = '<input class="zin" type="text" maxlength="300" placeholder="Text …">';
+    var inp = slot.firstChild; inp.value = cur0; inp.focus();
+    var fertig = false;
+    function commit(ok) {
+      if (fertig) return; fertig = true;
+      var v = inp.value.trim();
+      if (ok && v !== cur0) { state.texte[k] = state.texte[k] || {}; if (v) state.texte[k][key] = v; else delete state.texte[k][key]; save(); }
+      build();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); e.stopPropagation(); });
+    inp.addEventListener('blur', function () { commit(true); });
+  }
   stage.addEventListener('click', function (e) {
+    var sl = e.target.closest('.slot');
+    if (sl) { e.stopPropagation(); if (!e.target.closest('.zin')) editSlot(sl); return; }
     var b = e.target.closest('[data-k]'); if (!b) return;
     var p = e.target.closest('.pp');
     openPanel(b.getAttribute('data-k'), p ? +p.getAttribute('data-id') : null);
@@ -336,10 +365,10 @@
     state.boxen = CATALOG.filter(function (r) { return state.boxen.indexOf(r.k) >= 0 || r.k === k; }).map(function (r) { return r.k; });
     save(); build(); openPanel(k);
   });
-  [['showRole', 'role'], ['showFirma', 'firma'], ['showFunktion', 'funktion']].forEach(function (p) {
+  [['showFirma', 'firma'], ['showFunktion', 'funktion']].forEach(function (p) {
     $('#' + p[0]).addEventListener('change', function (e) { state.anzeige[p[1]] = e.target.checked; save(); build(); });
   });
-  function syncOpts() { [['showRole', 'role'], ['showFirma', 'firma'], ['showFunktion', 'funktion']].forEach(function (p) { $('#' + p[0]).checked = !!state.anzeige[p[1]]; }); }
+  function syncOpts() { [['showFirma', 'firma'], ['showFunktion', 'funktion']].forEach(function (p) { $('#' + p[0]).checked = !!state.anzeige[p[1]]; }); }
   var ra = $('#reassign'), raT;
   ra.addEventListener('click', function () {
     if (ra.getAttribute('data-arm') !== '1') { ra.setAttribute('data-arm', '1'); ra.textContent = 'Alle Zuordnungen ersetzen?'; raT = setTimeout(function () { ra.removeAttribute('data-arm'); ra.textContent = 'Aus Funktionen neu zuordnen'; }, 4000); return; }
@@ -355,9 +384,10 @@
   fetch(BASE + '/daten').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
     addContacts(d.kontakte);
     var s = d.stand, neu = !s;
-    if (neu) { var z = autoAssign(); s = { zuordnung: z, boxen: computeBoxes(z), anzeige: { role: false, firma: true, funktion: false } }; }
+    if (neu) { var z = autoAssign(); s = { zuordnung: z, boxen: computeBoxes(z), anzeige: { role: false, firma: true, funktion: false }, texte: {} }; }
     ALLKEYS.forEach(function (k) { if (!s.zuordnung[k]) s.zuordnung[k] = []; s.zuordnung[k] = s.zuordnung[k].filter(function (i) { return contacts[i]; }); });
     s.anzeige = Object.assign({ role: false, firma: true, funktion: false }, s.anzeige);
+    s.texte = s.texte || {};
     state = s; syncOpts(); build();
     if (neu) save(true); else setStatus('Änderungen werden automatisch gespeichert.');
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);

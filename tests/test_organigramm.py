@@ -128,3 +128,43 @@ def test_mitglied_hinzufuegen_macht_kontakt_zum_ordnermitglied(tmp_db):
     assert [k["id"] for k in d] == [kid] and d[0]["im_projekt"] is True
     assert c.post(f"/export/organigramm/{pid}/mitglied/9999").status_code == 404
     assert c.post(f"/export/organigramm/9999/mitglied/{kid}").status_code == 404
+
+
+def test_kontaktformular_speichert_projektfunktion_und_export_nutzt_sie(tmp_db):
+    from web.contacts import _parse_kontakt_form
+    p1 = queries.get_or_create_projekt(tmp_db, "Projekt A")
+    p2 = queries.get_or_create_projekt(tmp_db, "Projekt B")
+    kid = _kontakt(tmp_db, p1, "Anna", "Muster", "Muster AG", "294 HLK-Ingenieur/in", "")
+    with tmp_db:
+        tmp_db.execute("INSERT INTO kontakte_projekte (kontakt_id, projekt_id) VALUES (?, ?)", (kid, p2))
+
+    class Form(dict):
+        def getlist(self, k):
+            v = self.get(k, [])
+            return v if isinstance(v, list) else [v]
+    ohne_marker = _parse_kontakt_form(Form(vorname="Anna"))
+    assert "projekt_funktionen" not in ohne_marker  # andere Formulare duerfen nichts loeschen
+    form = Form(vorname="Anna", nachname="Muster", firma="Muster AG", funktion=["294 HLK-Ingenieur/in"], funktion_rolle=[""],
+                pf_marker="1", pf_projekt=[str(p2), str(p1)], pf_funktion=["298.5 Brandschutz", ""], pf_rolle=["Leiter", ""])
+    daten = _parse_kontakt_form(form)
+    assert daten["projekt_funktionen"] == [{"projekt_id": str(p2), "funktion": "298.5 Brandschutz", "rolle": "Leiter"}]
+    queries.update_kontakt(tmp_db, kid, daten)
+    k = queries.get_kontakt(tmp_db, kid)
+    assert [(f["projekt_name"], f["funktion"]) for f in k["projekt_funktionen"]] == [("Projekt B", "298.5 Brandschutz")]
+    assert k["funktionen"][0]["funktion"] == "294 HLK-Ingenieur/in"
+    # Export: Projekt B nimmt die projektspezifische, Projekt A und "Alle" die Standardfunktion
+    b = queries.wende_projektfunktionen_an(queries.list_kontakte(tmp_db, projekt_id=p2), p2)[0]
+    a = queries.wende_projektfunktionen_an(queries.list_kontakte(tmp_db, projekt_id=p1), p1)[0]
+    alle = queries.wende_projektfunktionen_an(queries.list_kontakte(tmp_db), None)[0]
+    assert b["funktionen"] == [{"funktion": "298.5 Brandschutz", "rolle": "Leiter"}]
+    assert a["funktionen"][0]["funktion"] == alle["funktionen"][0]["funktion"] == "294 HLK-Ingenieur/in"
+    # Speichern ohne Marker laesst die Projektfunktion stehen
+    queries.update_kontakt(tmp_db, kid, {"vorname": "Anna", "nachname": "Muster", "firma": "Muster AG", "funktionen": []})
+    assert len(queries.get_kontakt(tmp_db, kid)["projekt_funktionen"]) == 1
+
+
+def test_bearbeiten_formular_zeigt_projektspezifischen_bereich(tmp_db):
+    pid = queries.get_or_create_projekt(tmp_db, "Projekt A")
+    kid = _kontakt(tmp_db, pid, "Anna", "Muster", "Muster AG", "291 Architekt/in")
+    html = TestClient(app).get(f"/kontakte/{kid}/bearbeiten").text
+    assert "Standardfunktion" in html and "Projektspezifische Funktion" in html and 'name="pf_marker"' in html

@@ -176,7 +176,15 @@ def _parse_kontakt_form(form) -> dict:
         if strasse.strip() or plz.strip() or ort.strip()
     ]
 
-    return {
+    projekt_funktionen = None
+    if form.get("pf_marker"):  # nur das Bearbeiten-Formular sendet die projektspezifischen Zeilen mit
+        projekt_funktionen = [
+            {"projekt_id": pid, "funktion": f.strip(), "rolle": r.strip()}
+            for pid, f, r in zip(form.getlist("pf_projekt"), form.getlist("pf_funktion"), form.getlist("pf_rolle"))
+            if f.strip() and pid
+        ]
+
+    daten = {
         "vorname": form.get("vorname", "").strip(),
         "nachname": form.get("nachname", "").strip(),
         "firma": form.get("firma", "").strip(),
@@ -200,6 +208,9 @@ def _parse_kontakt_form(form) -> dict:
             for t, u in zip(url_typen, url_adressen) if u.strip()
         ],
     }
+    if projekt_funktionen is not None:
+        daten["projekt_funktionen"] = projekt_funktionen
+    return daten
 
 
 PFLICHTFELDER_LABELS = {

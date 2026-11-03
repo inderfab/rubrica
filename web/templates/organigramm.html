@@ -2,7 +2,7 @@
 {% block title %}Organigramm {{ projekt.name }} – Rubrica{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="/static/organigramm/organigramm.css?v={{ app_version }}">
-<div id="org" data-projekt-id="{{ projekt.id }}" data-projekt-name="{{ projekt.name }}">
+<div id="org" data-projekt-id="{{ projekt.id }}" data-projekt-name="{{ projekt.name }}" data-logo="{{ '1' if logo_vorhanden else '' }}">
   <div class="org-bar">
     <a href="/export" class="org-zurueck">← Export</a>
     <h1>Organigramm {{ projekt.name }}</h1>
@@ -11,9 +11,8 @@
   <div class="org-bar org-bar2">
     <div class="org-opts" role="group" aria-label="Anzeige in den Boxen">
       <span class="lbl">Anzeige:</span>
-      <label><input type="checkbox" id="showRole"> Rolle</label>
       <label><input type="checkbox" id="showFirma"> Firma</label>
-      <label><input type="checkbox" id="showFunktion"> Funktion</label>
+      <label><input type="checkbox" id="showFunktion"> Rolle der Person</label>
     </div>
     <select id="addRole" aria-label="Rolle hinzufügen"></select>
     <button class="secondary" id="reassign" type="button">Aus Funktionen neu zuordnen</button>
@@ -28,6 +27,7 @@
   <div id="viewport">
     <div id="stage">
       <svg id="lines" width="1090" height="760"></svg>
+      <img id="logo" alt="Logo" hidden>
       <div id="cap"></div>
     </div>
   </div>

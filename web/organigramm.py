@@ -9,6 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from config import settings
 from db import queries
 from db.connection import get_connection
 from sync import radicale
@@ -17,6 +18,7 @@ from web.shared import templates
 router = APIRouter()
 
 _SCHLUESSEL = re.compile(r"^[a-z0-9_]{1,40}$")
+_ZEILE = re.compile(r"^[tfp][0-9]{0,12}$")
 _ANZEIGE = ("role", "name", "firma", "funktion")
 MAX_BYTES = 200_000
 
@@ -48,7 +50,20 @@ def _bereinige(daten: object) -> Optional[dict]:
         sauber_z[k] = pruefe
     sauber_b = [b for b in boxen if isinstance(b, str) and _SCHLUESSEL.match(b)]
     sauber_a = {k: bool(anzeige.get(k)) for k in _ANZEIGE}
-    return {"v": 1, "zuordnung": sauber_z, "boxen": sauber_b, "anzeige": sauber_a}
+    # Zwischentexte: {box: {zeilen-schluessel: text}}, Schluessel «t» (Titel), «f<id>» (Firma), «p<id>» (Person)
+    texte = daten.get("texte", {})
+    if not isinstance(texte, dict):
+        return None
+    sauber_t = {}
+    for box, zeilen in texte.items():
+        if not isinstance(box, str) or not _SCHLUESSEL.match(box) or not isinstance(zeilen, dict):
+            return None
+        for key, text in zeilen.items():
+            if not isinstance(key, str) or not _ZEILE.match(key) or not isinstance(text, str):
+                return None
+            if text.strip():
+                sauber_t.setdefault(box, {})[key] = text.strip()[:300]
+    return {"v": 1, "zuordnung": sauber_z, "boxen": sauber_b, "anzeige": sauber_a, "texte": sauber_t}
 
 
 @router.get("/export/organigramm/{projekt_id}")
@@ -60,7 +75,11 @@ def organigramm_seite(request: Request, projekt_id: int):
         conn.close()
     if projekt is None:
         return RedirectResponse(url="/export", status_code=303)
-    return templates.TemplateResponse("organigramm.html", {"request": request, "projekt": projekt})
+    return templates.TemplateResponse("organigramm.html", {
+        "request": request, "projekt": projekt,
+        # Logo aus den Export-Einstellungen (Seite /export), erscheint oben rechts im Organigramm
+        "logo_vorhanden": settings.logo_pfad() is not None,
+    })
 
 
 @router.get("/export/organigramm/{projekt_id}/daten")

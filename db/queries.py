@@ -97,7 +97,51 @@ def _kontakt_row_to_dict(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
             (row["id"],),
         )
     ]
+    # Projektspezifische Paare (projekt_id gesetzt): gelten im jeweiligen Ordner statt der
+    # Voreinstellung (Export PDF/CSV, Organigramm) - siehe wende_projektfunktionen_an.
+    kontakt["projekt_funktionen"] = [
+        dict(r) for r in conn.execute(
+            """SELECT kf.id, kf.projekt_id, p.name AS projekt_name, kf.funktion, kf.rolle
+               FROM kontakt_funktionen kf JOIN projekte p ON p.id = kf.projekt_id
+               WHERE kf.kontakt_id = ? ORDER BY p.name, kf.id""",
+            (row["id"],),
+        )
+    ]
     return kontakt
+
+
+def wende_projektfunktionen_an(kontakte: list[dict], projekt_id: "int | None") -> list[dict]:
+    """Ersetzt bei jedem Kontakt die Voreinstellungs-Funktionen durch die projektspezifischen
+    des Ordners, falls dort welche hinterlegt sind (sonst bleibt die Voreinstellung). Fuer den
+    Export eines einzelnen Ordners; ohne Ordner ("Alle Kontakte") aendert sich nichts."""
+    if not projekt_id:
+        return kontakte
+    ergebnis = []
+    for k in kontakte:
+        paare = [{"funktion": f["funktion"], "rolle": f["rolle"]}
+                 for f in k.get("projekt_funktionen", []) if f["projekt_id"] == projekt_id]
+        if paare:
+            k = dict(k)
+            k["funktionen"] = paare
+        ergebnis.append(k)
+    return ergebnis
+
+
+def _replace_projekt_funktionen(conn: sqlite3.Connection, kontakt_id: int, eintraege: list[dict]) -> None:
+    """Ersetzt ALLE projektspezifischen Paare eines Kontakts (Kontaktformular: Bereich
+    «Projektspezifische Funktion»). Eintraege ohne Funktion oder ohne gueltigen Ordner entfallen."""
+    conn.execute("DELETE FROM kontakt_funktionen WHERE kontakt_id = ? AND projekt_id IS NOT NULL", (kontakt_id,))
+    for e in eintraege:
+        funktion = (e.get("funktion") or "").strip()
+        try:
+            pid = int(e.get("projekt_id"))
+        except (TypeError, ValueError):
+            continue
+        if not funktion or conn.execute("SELECT 1 FROM projekte WHERE id = ?", (pid,)).fetchone() is None:
+            continue
+        conn.execute(
+            "INSERT INTO kontakt_funktionen (kontakt_id, projekt_id, funktion, rolle) VALUES (?, ?, ?, ?)",
+            (kontakt_id, pid, funktion, (e.get("rolle") or "").strip()))
 
 
 def list_kontakte(conn: sqlite3.Connection, suche: str = "", projekt_id: int | None = None,
@@ -386,6 +430,8 @@ def update_kontakt(conn: sqlite3.Connection, kontakt_id: int, daten: dict, quell
         _replace_adressen(conn, kontakt_id, daten.get("adressen", []))
         _replace_urls(conn, kontakt_id, daten.get("urls", []))
         _replace_funktionen(conn, kontakt_id, daten.get("funktionen", []))
+        if "projekt_funktionen" in daten:
+            _replace_projekt_funktionen(conn, kontakt_id, daten["projekt_funktionen"])
         if vorher is not None:
             protokolliere_aenderung(conn, kontakt_id, vorher, daten, quelle)
 

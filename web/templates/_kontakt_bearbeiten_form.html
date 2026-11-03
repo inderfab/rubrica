@@ -53,8 +53,9 @@
 
     <fieldset class="{{ 'feld-fehler' if fehlende_felder.kategorie }}">
         <legend>Funktion &amp; Rolle</legend>
+        <div class="einstell-titel" style="margin-bottom:0.3rem">Standardfunktion</div>
         <p class="empty" style="padding:0 0 0.4rem">
-            Mehrere Paare möglich, z. B. „291 Architekt/in“ mit Rolle „Projektleiter“ UND
+            Gilt, wo kein Projekt etwas anderes festlegt. Mehrere Paare möglich, z. B. „291 Architekt/in“ mit Rolle „Projektleiter“ UND
             „291 Bauleitung“ mit Rolle „Gestalterische Bauleitung“.
         </p>
         <div id="funktion-rows" data-optionen='{{ funktionen|tojson }}'>
@@ -74,6 +75,51 @@
         </div>
         <button type="button" class="secondary" data-optionen='{{ funktionen|tojson }}'
                 onclick="addRow('funktion-rows', 'funktion', this)">+ Funktion</button>
+
+        <hr style="border:0; border-top:1px solid var(--rand, #d2d2d7); margin:1rem 0 0.8rem">
+        <div class="einstell-titel" style="margin-bottom:0.3rem">Projektspezifische Funktion</div>
+        <p class="empty" style="padding:0 0 0.4rem">
+            Abweichend vom Standard nur für einen Ordner, z. B. im einen Projekt Mitarbeiter/in, im anderen
+            Projektleiter/in. Export (PDF/CSV) und Organigramm dieses Ordners verwenden diese Angabe;
+            ohne Eintrag gilt die Standardfunktion.
+        </p>
+        <input type="hidden" name="pf_marker" value="1">
+        <div id="projektfunktion-rows">
+            {% for f in (kontakt.projekt_funktionen if kontakt else []) %}
+            <div class="tel-row projektfunktion-row">
+                <div class="combobox" data-optionen='{{ funktionen|tojson }}'>
+                    <input type="text" class="combobox-input" name="pf_funktion" autocomplete="off"
+                           value="{{ f.funktion }}" placeholder="Funktion"
+                           oninput="rubricaComboboxInput(event)" onfocus="rubricaComboboxInput(event)"
+                           onblur="rubricaComboboxBlur(event)">
+                    <ul class="combobox-liste"></ul>
+                </div>
+                <input type="text" name="pf_rolle" value="{{ f.rolle }}" placeholder="Rolle (optional)">
+                <select name="pf_projekt" aria-label="Ordner">
+                    {% for o in ordner %}<option value="{{ o.id }}" {% if o.id == f.projekt_id %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+                </select>
+                <button type="button" class="secondary" onclick="this.parentElement.remove()">Entfernen</button>
+            </div>
+            {% endfor %}
+        </div>
+        <template id="projektfunktion-vorlage">
+            <div class="tel-row projektfunktion-row">
+                <div class="combobox" data-optionen='{{ funktionen|tojson }}'>
+                    <input type="text" class="combobox-input" name="pf_funktion" autocomplete="off"
+                           placeholder="Funktion"
+                           oninput="rubricaComboboxInput(event)" onfocus="rubricaComboboxInput(event)"
+                           onblur="rubricaComboboxBlur(event)">
+                    <ul class="combobox-liste"></ul>
+                </div>
+                <input type="text" name="pf_rolle" placeholder="Rolle (optional)">
+                <select name="pf_projekt" aria-label="Ordner">
+                    {% for o in ordner %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}
+                </select>
+                <button type="button" class="secondary" onclick="this.parentElement.remove()">Entfernen</button>
+            </div>
+        </template>
+        <button type="button" class="secondary"
+                onclick="var t=document.getElementById('projektfunktion-vorlage');document.getElementById('projektfunktion-rows').appendChild(t.content.cloneNode(true))">+ Projektspezifische Funktion</button>
     </fieldset>
 
     <fieldset class="{{ 'feld-fehler' if fehlende_felder.telefon }}">
