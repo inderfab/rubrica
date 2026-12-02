@@ -75,9 +75,13 @@
     </div>
     <div class="field">
         <label>Passwort</label>
-        <input type="password" name="radicale_password" form="einstellungen-form" value="{{ radicale_password }}"
-               hx-post="/einstellungen" hx-trigger="change" hx-target="#einstellungen-status" hx-swap="innerHTML"
-               hx-include="#einstellungen-form">
+        <div class="pw-zeile">
+            <input type="password" name="radicale_password" form="einstellungen-form" value="{{ radicale_password }}"
+                   hx-post="/einstellungen" hx-trigger="change" hx-target="#einstellungen-status" hx-swap="innerHTML"
+                   hx-include="#einstellungen-form">
+            <button type="button" class="secondary" data-pw="anzeigen">Anzeigen</button>
+            <button type="button" class="secondary" data-pw="kopieren">Kopieren</button>
+        </div>
     </div>
     {% if ca_zertifikat_vorhanden %}
     <p class="empty" style="padding:0.3rem 0 0.5rem">
@@ -185,7 +189,11 @@
             </div>
             <div class="field">
                 <label>Passwort</label>
-                <input type="password" name="mail_password" value="{{ mail_password }}">
+                <div class="pw-zeile">
+                    <input type="password" name="mail_password" value="{{ mail_password }}">
+                    <button type="button" class="secondary" data-pw="anzeigen">Anzeigen</button>
+            <button type="button" class="secondary" data-pw="kopieren">Kopieren</button>
+                </div>
             </div>
         </div>
         <div class="actions" style="margin-top:0.5rem">
@@ -219,7 +227,11 @@
             </div>
             <div class="field">
                 <label>Passwort</label>
-                <input type="password" name="smtp_password" value="{{ smtp_password }}">
+                <div class="pw-zeile">
+                    <input type="password" name="smtp_password" value="{{ smtp_password }}">
+                    <button type="button" class="secondary" data-pw="anzeigen">Anzeigen</button>
+            <button type="button" class="secondary" data-pw="kopieren">Kopieren</button>
+                </div>
             </div>
             <div class="field">
                 <label>Empfänger-Adresse</label>
@@ -304,6 +316,32 @@
         <button type="submit" class="danger" style="margin-top:0.5rem">Alle Kontakte löschen</button>
     </form>
 </details>
+
+<script>
+// Passwortfelder bleiben standardmaessig maskiert (Nutzer-Vorgabe), lassen sich aber
+// auf Wunsch einblenden bzw. kopieren - ein maskiertes Feld erlaubt dem Browser kein Kopieren.
+document.addEventListener('click', function (e) {
+    var knopf = e.target.closest('[data-pw]');
+    if (!knopf) return;
+    var feld = knopf.closest('.pw-zeile').querySelector('input');
+    if (knopf.dataset.pw === 'anzeigen') {
+        var sichtbar = feld.type === 'text';
+        feld.type = sichtbar ? 'password' : 'text';
+        knopf.textContent = sichtbar ? 'Anzeigen' : 'Verbergen';
+        return;
+    }
+    var war = feld.type;
+    feld.type = 'text';
+    feld.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) {}
+    feld.type = war;
+    feld.setSelectionRange(0, 0);
+    var alt = knopf.textContent;
+    knopf.textContent = ok ? 'Kopiert' : 'Nicht möglich';
+    setTimeout(function () { knopf.textContent = alt; }, 1500);
+});
+</script>
 
 </div>
 {% endblock %}

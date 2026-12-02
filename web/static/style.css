@@ -489,3 +489,7 @@ input.wert-bestehend { border-color: #bcd9c4; }
 .modal-panel .tel-row > select { flex: 0 0 auto; }
 .modal-panel .projektfunktion-row > select { flex: 1.6 1 0; }
 .modal-panel .tel-row > button { flex: 0 0 auto; }
+
+.pw-zeile { display: flex; gap: 0.4rem; align-items: center; }
+.pw-zeile input { flex: 1; min-width: 0; }
+.pw-zeile button { white-space: nowrap; }

@@ -588,3 +588,21 @@ def test_smtp_empfaenger_platzhalter_ist_generisch_nicht_persoenlich(tmp_db):
     text = TestClient(app).get("/einstellungen").text
     assert "muster@muster.ch" in text
     assert "fi@" not in text
+
+
+def test_passwortfelder_bleiben_maskiert_sind_aber_einblend_und_kopierbar(tmp_db, monkeypatch):
+    """Nutzer-Meldung: seit die Passwoerter maskiert sind (1.32.1), liess sich das
+    Radicale-Passwort nicht mehr kopieren, um eine weitere Station einzurichten - ein
+    type=password-Feld erlaubt dem Browser kein Kopieren. Standard bleibt maskiert,
+    "Anzeigen" und "Kopieren" gibt es bei jedem der drei Passwortfelder."""
+    import re
+    monkeypatch.setattr(settings, "_settings", {"radicale": {"password": "geheim-123"}})
+    html = TestClient(app).get("/einstellungen").text
+    for name in ("radicale_password", "mail_password", "smtp_password"):
+        zeile = re.search(r'<div class="pw-zeile">(?:(?!</div>).)*name="%s"(?:(?!</div>).)*</div>' % name,
+                          html, re.S)
+        assert zeile, name
+        assert 'type="password"' in zeile.group(0)
+        assert 'data-pw="anzeigen"' in zeile.group(0)
+        assert 'data-pw="kopieren"' in zeile.group(0)
+    assert 'type="text" name="radicale_password"' not in html

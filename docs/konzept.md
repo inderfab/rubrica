@@ -458,6 +458,10 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
   Formular, bevor er seine Aktion ausführt — alles über htmx ohne Seiten-Neuladung
   (`web/settings.py::_speichere_einstellungen_formular`/`_einstellungen_antwort`). Bei dieser Gelegenheit
   auch: Passwortfelder maskiert (`type="password"`).
+  **Nachbesserung (2026-12-02, v1.41.1):** ein maskiertes Feld erlaubt dem Browser kein Kopieren - das
+  Radicale-Passwort liess sich dadurch nicht mehr in eine weitere Station übernehmen. Alle drei
+  Passwortfelder (Radicale, IMAP, SMTP) haben jetzt „Anzeigen/Verbergen“ und „Kopieren“; Standard bleibt
+  maskiert.
 - **Nachbesserung (2026-09-28, v1.32.2):** drei weitere Nutzer-Befunde nach dem ersten produktiven Einsatz.
   (1) Das Datum je Vorschlag in der Mail stand als ISO-Rohform da ("seit 2026-09-25T14:04:35Z offen") -
   `mail_erinnerung._lesbares_datum` formatiert das jetzt als "14:04 25.09.2026". (2) Optionale ZWEITE
