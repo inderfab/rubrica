@@ -81,6 +81,17 @@ for a in rel['assets']:
 
     $PIP_CMD -m pip install --prefer-binary -q --no-warn-script-location -r requirements.txt
 
+    # Rauchtest: Server und Menueleisten-App muessen sich mit genau diesem Python importieren
+    # lassen. 1.42.0 lieferte ein Bundle aus, dem "six" fehlte (indirekte Abhaengigkeit
+    # weggefallen) - der Server startete beim Kunden nicht, der Build war trotzdem gruen.
+    local ROOT_DIR RAUCH_DATEN
+    ROOT_DIR="$(pwd)"
+    RAUCH_DATEN="$(mktemp -d)"
+    if ! (RUBRICA_DATA_DIR="$RAUCH_DATEN" $PIP_CMD -c "import sys; sys.path[:0]=['$ROOT_DIR', '$ROOT_DIR/menubar']; import web.main, app, radicale, vobject"); then
+        echo "  ✗ $ARCH_TAG: Import-Rauchtest fehlgeschlagen - Build abgebrochen"
+        exit 1
+    fi
+
     echo "$EXPECTED" > "$STAMP"
     echo "  $ARCH_TAG: Pakete installiert"
 }

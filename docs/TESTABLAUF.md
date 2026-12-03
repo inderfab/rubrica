@@ -22,7 +22,7 @@ ab 1.33.1 (Zentralennummer bei einer/einem Mitarbeitenden statt nur bei einem ei
 namenlosen Firmenkontakt). B20 und G19 neu ab 1.34.0 (Telefonnummern-Liste im
 Kontaktformular in fester Reihenfolge statt Einfügereihenfolge; CSV hat jetzt eine
 eigene Spalte „Telefon Allgemein", damit eine „Zentrale"-Nummer nicht mehr zusammen
-mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). A8 und A9 neu ab 1.35.0 (Abgleich-Takt mit Kontakte.app einstellbar, tags/nachts getrennt). A10 neu ab 1.41.1 (Passwörter anzeigen/kopieren). G20–G23 neu ab 1.42.0 (Export fürs peoplefone Firmen-Telefonbuch). Offene Befunde siehe unten.
+mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). A8 und A9 neu ab 1.35.0 (Abgleich-Takt mit Kontakte.app einstellbar, tags/nachts getrennt). A10 neu ab 1.41.1 (Passwörter anzeigen/kopieren). G20–G23 neu ab 1.42.0 (Export fürs peoplefone Firmen-Telefonbuch). 1.42.0 startete nicht (fehlendes Paket), behoben in 1.42.1. Offene Befunde siehe unten.
 
 | Zeichen | Bedeutung |
 |---|---|

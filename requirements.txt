@@ -10,6 +10,10 @@ pytest-asyncio==0.24.0
 
 # vCard-Import (Phase 0)
 vobject==0.9.7
+# vobject importiert six, deklariert es aber nicht; bisher kam es ueber python-dateutil 2.x
+# mit. dateutil 4.0 braucht six nicht mehr -> Server startete in 1.42.0 nicht. Beide fest.
+python-dateutil==2.9.0.post0
+six==1.17.0
 
 # CardDAV-Server (Phase 2)
 radicale==3.7.6
