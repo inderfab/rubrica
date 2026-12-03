@@ -17,6 +17,7 @@ bcrypt==4.2.1           # fuer htpasswd-Auth (radicale.auth.htpasswd)
 
 # Export (Phase 3)
 reportlab==5.0.0        # PDF-Erzeugung
+openpyxl==3.1.5         # Excel-Export fuers peoplefone Firmen-Telefonbuch
 
 # Menubar-App (nur im gepackten .pkg genutzt, macOS-only)
 rumps==0.4.0

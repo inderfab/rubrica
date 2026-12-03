@@ -152,6 +152,15 @@ async def export_erzeugen(request: Request):
                 ),
                 "text/csv",
             )
+        if "peoplefone" in formate:
+            name = "peoplefone_Telefonbuch" if not ordner_id_int else f"{_dateiname_sicher(ordner_name)}_peoplefone"
+            teile = generator.kontakte_peoplefone_xlsx(
+                kontakte, privates_telefon_zeigen=bool(settings.get("export.privates_telefon_zeigen", False)))
+            for nr, inhalt in enumerate(teile, 1):
+                # Mehr als 1000 Kontakte: je Import eine Datei, zusammen im Zip
+                endung = f"_Teil{nr}" if len(teile) > 1 else ""
+                dateien[f"{name}{endung}.xlsx"] = (
+                    inhalt, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         if "vcard" in formate:
             dateien[f"{basisname}.vcf"] = (generator.kontakte_vcard(kontakte), "text/vcard")
     except Exception:
@@ -179,7 +188,10 @@ async def export_erzeugen(request: Request):
         for dateiname, (inhalt, _media_type) in dateien.items():
             zf.writestr(dateiname, inhalt)
 
-    dateiname = f"{basisname}.zip"
+    # Nur peoplefone gewaehlt, aber in mehrere Teile aufgeteilt: Zip nach dem Telefonbuch
+    # benennen statt "..._Adressliste.zip"
+    zip_name = name if formate == ["peoplefone"] else basisname
+    dateiname = f"{zip_name}.zip"
     return Response(
         content=puffer.getvalue(),
         media_type="application/zip",

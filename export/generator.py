@@ -335,6 +335,113 @@ def kontakte_csv(
     return puffer.getvalue().encode("utf-8-sig")
 
 
+# peoplefone Firmen-Telefonbuch: Aufbau nach dem Beispiel-Sheet im peoplefone-Support
+# (support.peoplefone.com, peoplefone HOSTED -> "Kontakte aus Excel importieren"):
+# .xlsx, OHNE Kopfzeile, Spalten A-F = Vorname, Nachname, Firma, Mobil, Geschaeft,
+# Privat. Eine Kopfzeile wuerde als Kontakt mitimportiert. Pro Import hoechstens 1000,
+# insgesamt 2000 Kontakte; der Import haengt an (im Portal vorher "Delete All Contacts").
+PEOPLEFONE_SPALTEN = ["Vorname", "Nachname", "Firma", "Mobil", "Geschäft", "Privat"]
+PEOPLEFONE_MAX_PRO_IMPORT = 1000
+
+
+def telefon_e164(nummer: str) -> str:
+    """Schweizer Schreibweisen einheitlich als +41...: so erkennt die Telefonanlage
+    bei einem eingehenden Anruf die Nummer im Telefonbuch wieder. Enthaelt die Nummer
+    etwas anderes als Ziffern und Trennzeichen (z.B. eine Durchwahl "ext. 12"), bleibt
+    sie unveraendert - lieber unformatiert als verfaelscht."""
+    roh = (nummer or "").strip()
+    kompakt = re.sub(r"[\s\-./()]", "", roh.replace("(0)", ""))
+    if not re.fullmatch(r"\+?\d{4,}", kompakt):
+        return roh
+    if kompakt.startswith("+"):
+        return kompakt
+    if kompakt.startswith("00"):
+        return "+" + kompakt[2:]
+    if kompakt.startswith("0"):
+        return "+41" + kompakt[1:]
+    return kompakt
+
+
+def _ist_ch_handynummer(e164: str) -> bool:
+    """Schweizer Mobilnetz: 075-079. Im Bestand sind viele Handynummern bloss als
+    "Direkt" erfasst - ohne diese Erkennung landeten sie in der Spalte Geschaeft."""
+    return re.match(r"\+417[5-9]\d{7}$", e164) is not None
+
+
+def _nummern(kontakt: dict, kategorie: str, handy: "bool | None" = None) -> list:
+    """Nummern einer Kategorie als +41..., in der Reihenfolge des Kontakts. handy=True/False
+    filtert zusaetzlich nach Schweizer Mobilnetz. Eintraege ohne Ziffer (z.B. "-") fehlen."""
+    ergebnis = []
+    for t in kontakt.get("telefonnummern", []):
+        if _kategorie_von_typ(t.get("typ", "")) != kategorie or not re.search(r"\d", t.get("nummer") or ""):
+            continue
+        n = telefon_e164(t["nummer"])
+        if handy is None or _ist_ch_handynummer(n) == handy:
+            ergebnis.append(n)
+    return ergebnis
+
+
+def _erste(*listen: list) -> str:
+    for liste in listen:
+        if liste:
+            return liste[0]
+    return ""
+
+
+def peoplefone_zeilen(kontakte: list[dict], private_nummern: bool = False) -> list[list[str]]:
+    """Je Kontakt eine Zeile; peoplefone kennt nur EINE Nummer je Feld.
+    Mobil = geschaeftliches Handy (Typ "Direkt Handy" oder eine als "Direkt" erfasste
+    Schweizer Handynummer), sonst das als "Privat Handy" erfasste Handy - IMMER, nicht nur
+    mit Freigabe: im Bestand sind fast alle Handynummern so erfasst (auch die von
+    Handwerkern und Planern), und das bisherige, von Hand gepflegte peoplefone-Telefonbuch
+    fuehrt sie ebenfalls (Nutzer-Screenshot). Das Telefonbuch ist nur intern sichtbar.
+    Geschaeft = erste Direktnummer, die keine Handynummer ist, sonst Zentrale/Allgemein.
+    Privat = private Festnetznummer, nur mit private_nummern (Export-Freigabe
+    "Private Telefonnummer").
+    Kontakte ganz ohne Nummer fehlen - im Telefonbuch waeren sie nutzlos."""
+    zeilen = []
+    for k in sorted(kontakte, key=lambda k: ((k.get("firma") or "").lower(),
+                                              (k.get("nachname") or "").lower(),
+                                              (k.get("vorname") or "").lower())):
+        mobil = _erste(_nummern(k, "Direkt Handy"), _nummern(k, "Direkt", handy=True),
+                       _nummern(k, "Privat Handy"))
+        geschaeft = _erste(_nummern(k, "Direkt", handy=False), _nummern(k, "Allgemein"))
+        privat = _erste(_nummern(k, "Privat")) if private_nummern else ""
+        if not (mobil or geschaeft or privat):
+            continue
+        zeilen.append([(k.get("vorname") or "").strip(), (k.get("nachname") or "").strip(),
+                       (k.get("firma") or "").strip(), mobil, geschaeft, privat])
+    return zeilen
+
+
+def kontakte_peoplefone_xlsx(kontakte: list[dict], privates_telefon_zeigen: bool = False) -> list:
+    """Excel-Datei(en) fuer den Import ins peoplefone Firmen-Telefonbuch (siehe
+    PEOPLEFONE_SPALTEN). Mehr als PEOPLEFONE_MAX_PRO_IMPORT Kontakte werden auf mehrere
+    Dateien verteilt (je ein Import). Alle Zellen als Text, damit Excel beim Oeffnen keine
+    Nummer in eine Zahl umwandelt (fuehrende Null, "+" oder Exponentenschreibweise)."""
+    from openpyxl import Workbook
+
+    zeilen = peoplefone_zeilen(kontakte, privates_telefon_zeigen)
+    teile = [zeilen[i:i + PEOPLEFONE_MAX_PRO_IMPORT]
+             for i in range(0, len(zeilen), PEOPLEFONE_MAX_PRO_IMPORT)] or [[]]
+    dateien = []
+    for teil in teile:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Kontakte"
+        for zeile in teil:
+            ws.append(zeile)
+        for reihe in ws.iter_rows():
+            for zelle in reihe:
+                zelle.number_format = "@"
+        for buchstabe, breite in zip("ABCDEF", (16, 20, 30, 18, 18, 18)):
+            ws.column_dimensions[buchstabe].width = breite
+        puffer = io.BytesIO()
+        wb.save(puffer)
+        dateien.append(puffer.getvalue())
+    return dateien
+
+
 def kontakte_vcard(kontakte: list[dict]) -> bytes:
     """Eine einzelne .vcf-Datei mit allen Kontakten (Mehrfach-vCard) - direkt per
     Doppelklick in Kontakte.app importierbar."""
