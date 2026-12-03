@@ -335,14 +335,15 @@ def kontakte_csv(
     return puffer.getvalue().encode("utf-8-sig")
 
 
-# peoplefone Firmen-Telefonbuch (.xlsx = "Excel-Datei 2007"). Der Portal-Import liest die
-# ERSTE ZEILE als Spaltennamen und laesst sie danach je Feld zuordnen (Firma, Vorname*,
-# Nachname*, Telefon Privat, Telefon Mobile, Telefon Geschaeft). 1.42.0 lieferte die Datei
-# ohne Kopfzeile (abgeleitet aus einem Beispiel-Screenshot im Support) - die Zuordnungs-
-# Auswahl blieb dadurch leer und der Import brach ab (Nutzer-Befund). Spaltennamen deshalb
-# genau wie die Felder im Portal. Limit: 2000 Kontakte insgesamt; der Import haengt an
-# (im Portal vorher "Alle Kontakte loeschen").
-PEOPLEFONE_SPALTEN = ["Firma", "Vorname", "Nachname", "Telefon Geschäft", "Telefon Mobile", "Telefon Privat"]
+# peoplefone Firmen-Telefonbuch (.xlsx = "Excel-Datei 2007"). Der Portal-Import zeigt nach
+# dem Hochladen eine Zuordnungs-Maske (Firma, Vorname*, Nachname*, Telefon Privat, Telefon
+# Mobile, Telefon Geschaeft), in der man jedem Feld eine Spalte "Column A".."Column F" zuweist.
+# Die Spalten stehen in genau dieser Reihenfolge, damit A-F der Maske von oben nach unten
+# entsprechen. KEINE Kopfzeile: der Import nimmt jede Zeile als Kontakt, eine Kopfzeile kam
+# als fehlerhafter Eintrag "Firma | Vorname | Nachname" an (Nutzer-Befund 1.42.2, sonst
+# liefen alle 1365 Kontakte in einem Durchgang durch). Limit: 2000 Kontakte insgesamt; der
+# Import haengt an (im Portal vorher "Alle Kontakte loeschen").
+PEOPLEFONE_SPALTEN = ["Firma", "Vorname", "Nachname", "Telefon Privat", "Telefon Mobile", "Telefon Geschäft"]
 PEOPLEFONE_MAX_KONTAKTE = 2000
 
 
@@ -391,7 +392,8 @@ def _erste(*listen: list) -> str:
 
 
 def peoplefone_zeilen(kontakte: list[dict], private_nummern: bool = False) -> list[list[str]]:
-    """Je Kontakt eine Zeile; peoplefone kennt nur EINE Nummer je Feld.
+    """Je Kontakt eine Zeile [Firma, Vorname, Nachname, Privat, Mobil, Geschaeft];
+    peoplefone kennt nur EINE Nummer je Feld.
     Mobil = geschaeftliches Handy (Typ "Direkt Handy" oder eine als "Direkt" erfasste
     Schweizer Handynummer), sonst das als "Privat Handy" erfasste Handy - IMMER, nicht nur
     mit Freigabe: im Bestand sind fast alle Handynummern so erfasst (auch die von
@@ -417,30 +419,25 @@ def peoplefone_zeilen(kontakte: list[dict], private_nummern: bool = False) -> li
             # Vor- und Nachname sind im Portal Pflichtfelder; ein reiner Firmenkontakt
             # (Zentrale) erscheint deshalb mit der Firma als Nachname.
             nachname = firma
-        zeilen.append([firma, vorname, nachname, geschaeft, mobil, privat])
+        zeilen.append([firma, vorname, nachname, privat, mobil, geschaeft])
     return zeilen
 
 
 def kontakte_peoplefone_xlsx(kontakte: list[dict], privates_telefon_zeigen: bool = False) -> bytes:
-    """Excel-Datei fuer den Import ins peoplefone Firmen-Telefonbuch: Kopfzeile
-    PEOPLEFONE_SPALTEN, darunter je Kontakt eine Zeile. Alle Zellen als Text, damit Excel
-    beim Oeffnen keine Nummer in eine Zahl umwandelt (fuehrende Null, "+" oder
+    """Excel-Datei fuer den Import ins peoplefone Firmen-Telefonbuch: je Kontakt eine Zeile
+    in der Spaltenfolge PEOPLEFONE_SPALTEN, ohne Kopfzeile. Alle Zellen als Text, damit
+    Excel beim Oeffnen keine Nummer in eine Zahl umwandelt (fuehrende Null, "+" oder
     Exponentenschreibweise)."""
     from openpyxl import Workbook
-    from openpyxl.styles import Font
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Kontakte"
-    ws.append(PEOPLEFONE_SPALTEN)
     for zeile in peoplefone_zeilen(kontakte, privates_telefon_zeigen):
         ws.append(zeile)
     for reihe in ws.iter_rows():
         for zelle in reihe:
             zelle.number_format = "@"
-    for zelle in ws[1]:
-        zelle.font = Font(bold=True)
-    ws.freeze_panes = "A2"
     for buchstabe, breite in zip("ABCDEF", (30, 16, 20, 18, 18, 18)):
         ws.column_dimensions[buchstabe].width = breite
     puffer = io.BytesIO()

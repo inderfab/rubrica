@@ -765,27 +765,27 @@ def test_telefon_e164_vereinheitlicht_schweizer_schreibweisen():
     assert generator.telefon_e164("") == ""
 
 
-KOPF = ["Firma", "Vorname", "Nachname", "Telefon Geschäft", "Telefon Mobile", "Telefon Privat"]
-
-
-def test_peoplefone_xlsx_kopfzeile_mit_den_feldnamen_des_portals():
-    """Der Portal-Import liest Zeile 1 als Spaltennamen fuer die Feld-Zuordnung - ohne
-    Kopfzeile blieb die Zuordnung leer und der Import brach ab (1.42.0)."""
+def test_peoplefone_xlsx_ohne_kopfzeile_spalten_wie_zuordnungsmaske():
+    """Spalten A-F = Reihenfolge der Zuordnungs-Maske im Portal; keine Kopfzeile (sie kam
+    in 1.42.2 als fehlerhafter Kontakt an)."""
     kontakt = _kontakt(telefonnummern=[
         {"typ": "Direkt", "nummer": "044 111 11 11"},
         {"typ": "Direkt", "nummer": "044 222 22 22"},
         {"typ": "Direkt Handy", "nummer": "079 333 33 33"},
+        {"typ": "Privat", "nummer": "044 444 44 44"},
     ])
-    zeilen = _xlsx_zeilen(generator.kontakte_peoplefone_xlsx([kontakt]))
-    assert zeilen == [KOPF, ["Muster AG", "Anna", "Muster", "+41441111111", "+41793333333", None]]
+    zeilen = _xlsx_zeilen(generator.kontakte_peoplefone_xlsx([kontakt], privates_telefon_zeigen=True))
+    assert zeilen == [["Muster AG", "Anna", "Muster", "+41444444444", "+41793333333", "+41441111111"]]
+    assert generator.PEOPLEFONE_SPALTEN == [
+        "Firma", "Vorname", "Nachname", "Telefon Privat", "Telefon Mobile", "Telefon Geschäft"]
 
 
 def test_peoplefone_xlsx_zellen_sind_text():
     from openpyxl import load_workbook
     ws = load_workbook(BytesIO(generator.kontakte_peoplefone_xlsx([_kontakt()]))).active
     assert ws.title == "Kontakte"
-    assert ws["E2"].number_format == "@"
-    assert ws["E2"].data_type == "s"
+    assert ws["E1"].number_format == "@"
+    assert ws["E1"].data_type == "s"
 
 
 def test_peoplefone_als_direkt_erfasste_handynummer_kommt_in_mobil():
@@ -794,12 +794,12 @@ def test_peoplefone_als_direkt_erfasste_handynummer_kommt_in_mobil():
         {"typ": "Direkt", "nummer": "044 222 22 22"},
     ])
     assert generator.peoplefone_zeilen([kontakt]) == [
-        ["Muster AG", "Anna", "Muster", "+41442222222", "+41791111111", ""]]
+        ["Muster AG", "Anna", "Muster", "", "+41791111111", "+41442222222"]]
 
 
 def test_peoplefone_firmenkontakt_ohne_namen_bekommt_firma_als_nachname():
     firma = _kontakt(vorname="", nachname="", telefonnummern=[{"typ": "Zentrale", "nummer": "044 999 99 99"}])
-    assert generator.peoplefone_zeilen([firma]) == [["Muster AG", "", "Muster AG", "+41449999999", "", ""]]
+    assert generator.peoplefone_zeilen([firma]) == [["Muster AG", "", "Muster AG", "", "", "+41449999999"]]
 
 
 def test_peoplefone_privates_handy_immer_privates_festnetz_nur_mit_freigabe():
@@ -810,7 +810,7 @@ def test_peoplefone_privates_handy_immer_privates_festnetz_nur_mit_freigabe():
     assert generator.peoplefone_zeilen([kontakt]) == [
         ["Muster AG", "Anna", "Muster", "", "+41786666666", ""]]
     assert generator.peoplefone_zeilen([kontakt], private_nummern=True) == [
-        ["Muster AG", "Anna", "Muster", "", "+41786666666", "+41445555555"]]
+        ["Muster AG", "Anna", "Muster", "+41445555555", "+41786666666", ""]]
 
 
 def test_peoplefone_ohne_nummer_entfaellt_und_sortiert_nach_firma():
@@ -827,4 +827,4 @@ def test_export_route_peoplefone_liefert_xlsx(tmp_db):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert 'filename="peoplefone_Telefonbuch.xlsx"' in r.headers["content-disposition"]
-    assert _xlsx_zeilen(r.content) == [KOPF, ["Muster AG", "Anna", "Muster", "+41441234567", None, None]]
+    assert _xlsx_zeilen(r.content) == [["Muster AG", "Anna", "Muster", None, None, "+41441234567"]]

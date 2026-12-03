@@ -251,13 +251,14 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
   "Telefon Allgemein" ergänzt (`CSV_SPALTEN`), analog zu "E-Mail Allgemein"/"Adresse Allgemein" - die
   Sonderbehandlung `_telefon_kategorie` (Telefon-Fold ohne eigene Allgemein-Spalte, seit 2026-08-06)
   entfällt damit wieder ersatzlos.
-- **peoplefone Firmen-Telefonbuch (2026-12-03, v1.42.0, Aufbau seit v1.42.2):** Button «peoplefone-Telefonbuch
-  (.xlsx)» auf `/export` (Ordner oder «Alle Kontakte»). Eine `.xlsx` («Excel-Datei 2007») mit Kopfzeile
-  Firma, Vorname, Nachname, Telefon Geschäft, Telefon Mobile, Telefon Privat - genau die Feldnamen im
-  Portal. Der Portal-Import liest Zeile 1 als Spaltennamen und lässt danach jedem Feld eine Spalte
-  zuordnen (Vorname und Nachname sind Pflicht). v1.42.0 hatte keine Kopfzeile (abgeleitet aus einem
-  Beispiel-Screenshot im Support) - die Zuordnung blieb leer und der Import brach ab. Alle Zellen als
-  Text, Typ im Portal «Firma» = für alle sichtbar. Pro Feld nur eine Nummer: Geschäft = erste
+- **peoplefone Firmen-Telefonbuch (2026-12-03, v1.42.0, Aufbau seit v1.42.3):** Button «peoplefone-Telefonbuch
+  (.xlsx)» auf `/export` (Ordner oder «Alle Kontakte»). Eine `.xlsx` («Excel-Datei 2007») **ohne
+  Kopfzeile**, Spalten A–F = Firma, Vorname, Nachname, Telefon Privat, Telefon Mobile, Telefon Geschäft -
+  die Reihenfolge der Zuordnungs-Maske, die der Portal-Import nach dem Hochladen zeigt («Column A» …
+  «Column F» je Feld; Vorname und Nachname sind Pflicht). Verlauf: v1.42.0 ohne Kopfzeile in anderer
+  Reihenfolge (Import brach ab, vermutlich weil die Zuordnung nicht gesetzt war), v1.42.2 mit Kopfzeile
+  (Import lief, alle 1365 Kontakte in einem Durchgang, aber die Kopfzeile kam als fehlerhafter Eintrag
+  an). Alle Zellen als Text, Typ im Portal «Firma» = für alle sichtbar. Pro Feld nur eine Nummer: Geschäft = erste
   Direktnummer, die keine Schweizer Handynummer (+4175–79) ist, sonst Zentrale/Allgemein; Mobile =
   «Direkt Handy», sonst eine als «Direkt» erfasste Handynummer, sonst «Privat Handy» - immer, weil im
   Bestand fast alle Handynummern als «Privat Handy» erfasst sind und das bisherige peoplefone-Telefonbuch

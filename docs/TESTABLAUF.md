@@ -22,7 +22,7 @@ ab 1.33.1 (Zentralennummer bei einer/einem Mitarbeitenden statt nur bei einem ei
 namenlosen Firmenkontakt). B20 und G19 neu ab 1.34.0 (Telefonnummern-Liste im
 Kontaktformular in fester Reihenfolge statt Einfügereihenfolge; CSV hat jetzt eine
 eigene Spalte „Telefon Allgemein", damit eine „Zentrale"-Nummer nicht mehr zusammen
-mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). A8 und A9 neu ab 1.35.0 (Abgleich-Takt mit Kontakte.app einstellbar, tags/nachts getrennt). A10 neu ab 1.41.1 (Passwörter anzeigen/kopieren). G20–G23 neu ab 1.42.0 (Export fürs peoplefone Firmen-Telefonbuch). 1.42.0 startete nicht (fehlendes Paket), behoben in 1.42.1. peoplefone-Datei bekam in 1.42.2 eine Kopfzeile (Import brach ohne ab). Offene Befunde siehe unten.
+mit der Direktnummer in derselben CSV-Zelle steht). A6 und A7 neu ab 1.34.1 (Radicale belegte dauerhaft einen Prozessorkern: Login-Cache aktiviert). A8 und A9 neu ab 1.35.0 (Abgleich-Takt mit Kontakte.app einstellbar, tags/nachts getrennt). A10 neu ab 1.41.1 (Passwörter anzeigen/kopieren). G20–G23 neu ab 1.42.0 (Export fürs peoplefone Firmen-Telefonbuch). 1.42.0 startete nicht (fehlendes Paket), behoben in 1.42.1. peoplefone-Import lief mit 1.42.2 (1365 Kontakte); 1.42.3 ohne Kopfzeile und Spalten in der Reihenfolge der Zuordnungs-Maske. Offene Befunde siehe unten.
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -196,9 +196,9 @@ kommt zuerst als **Vorschlag**.
 | G14 | ⬜ | Export-Seite öffnen | Abschnitt heisst „Sichtbare Spalten" (nicht mehr „Darstellung der PDF-Liste") und ist **immer aufgeklappt**, kein Klick zum Ausklappen nötig | ab 1.33.0 |
 | G15 | ⬜ | Sichtbare Spalten: **Private E-Mail-Adresse** deaktiviert lassen, CSV exportieren, Spalte „E-Mail Privat" ansehen | Spalte ist vorhanden, aber leer — kein privater Wert drin | ab 1.33.0 |
 | G19 | ⬜ | CSV einer/eines Mitarbeitenden mit eigener „Zentrale"-Nummer öffnen | Zentralennummer steht in eigener Spalte „Telefon Allgemein", **nicht** mehr zusammen mit der Direktnummer in „Telefon Direkt" | ab 1.34.0 |
-| G20 | ⬜ | Export: Button **peoplefone-Telefonbuch (.xlsx)** klicken | Es kommt `peoplefone_Telefonbuch.xlsx` (bzw. `<Ordner>_peoplefone.xlsx`) an; Zeile 1 = Firma, Vorname, Nachname, Telefon Geschäft, Telefon Mobile, Telefon Privat | ab 1.42.2 |
-| G21 | ⬜ | Datei in Excel öffnen, Nummern ansehen | Alle Nummern als +41…, keine fehlende führende Null, keine Zahl in Exponentenschreibweise; Handynummern in «Telefon Mobile» | ab 1.42.0 |
-| G22 | ⬜ | peoplefone-Portal → Firmen-Telefonbuch: «Alle Kontakte löschen», dann «Kontakte importieren», Datei hochladen | Zuordnungs-Maske zeigt in jeder Auswahl die Spaltennamen; jedem Feld die gleichnamige Spalte zuordnen, «Weiter» → Kontakte erscheinen | 1.42.0 ❌ (Maske leer, Abbruch), ab 1.42.2 |
+| G20 | ⬜ | Export: Button **peoplefone-Telefonbuch (.xlsx)** klicken | Es kommt `peoplefone_Telefonbuch.xlsx` (bzw. `<Ordner>_peoplefone.xlsx`) an; keine Kopfzeile, Spalten Firma, Vorname, Nachname, Telefon Privat, Telefon Mobile, Telefon Geschäft | ab 1.42.3 |
+| G21 | ⬜ | Datei in Excel öffnen, Nummern ansehen | Alle Nummern als +41…, keine fehlende führende Null, keine Zahl in Exponentenschreibweise; Handynummern in Spalte E | ab 1.42.0 |
+| G22 | ⬜ | peoplefone-Portal → Firmen-Telefonbuch: «Alle Kontakte löschen», dann «Kontakte importieren», Datei hochladen, Column A–F von oben nach unten zuordnen, «Weiter» | Alle Kontakte kommen an, kein fehlerhafter Eintrag «Firma/Vorname/Nachname» | 1.42.0 ❌, 1.42.2 🔁 (lief, Kopfzeile als Fehler-Eintrag), ab 1.42.3 |
 | G23 | ⬜ | Am Tischtelefon einen importierten Kontakt suchen; von dessen Nummer anrufen lassen | Kontakt wird gefunden; beim Anruf erscheint der Name | ab 1.42.0 |
 
 ---
