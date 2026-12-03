@@ -251,22 +251,24 @@ Feldumfang bewusst an der tatsächlichen Nutzung im bestehenden Apple-Adressbuch
   "Telefon Allgemein" ergänzt (`CSV_SPALTEN`), analog zu "E-Mail Allgemein"/"Adresse Allgemein" - die
   Sonderbehandlung `_telefon_kategorie` (Telefon-Fold ohne eigene Allgemein-Spalte, seit 2026-08-06)
   entfällt damit wieder ersatzlos.
-- **peoplefone Firmen-Telefonbuch (2026-12-03, v1.42.0):** Button «peoplefone-Telefonbuch (.xlsx)» auf
-  `/export` (Ordner oder «Alle Kontakte»). Aufbau nach dem Beispiel-Sheet im peoplefone-Support (eine
-  Musterdatei zum Herunterladen gibt es nicht): `.xlsx`, **ohne Kopfzeile**, Spalten A–F = Vorname,
-  Nachname, Firma, Mobil, Geschäft, Privat, alle Zellen als Text (Typ im Portal: «Firma» = für alle
-  sichtbar). Pro Feld nur eine Nummer: Geschäft = erste Direktnummer, die keine Schweizer Handynummer
-  (+4175–79) ist, sonst Zentrale/Allgemein; Mobil = «Direkt Handy», sonst eine als «Direkt» erfasste
-  Handynummer, sonst «Privat Handy» - immer, weil im Bestand fast alle Handynummern als «Privat Handy»
-  erfasst sind und das bisherige peoplefone-Telefonbuch sie ebenfalls führt (Nutzer-Screenshot, 1390
-  Einträge); private Festnetznummer nur mit der Freigabe «Private Telefonnummer». Mehr als 1000
-  Kontakte → mehrere Dateien `_Teil1`, `_Teil2` … im Zip. Nummern einheitlich als +41… (`generator.telefon_e164`),
-  damit die Anlage eingehende Anrufe zuordnet; Unklares (z. B. mit Durchwahl-Text) bleibt unverändert.
-  Kontakte ohne Nummer fehlen. Ablauf im Portal: erst «Alle Kontakte löschen», dann «Kontakte importieren»
-  (Import hängt an); höchstens 1000 pro Import, 2000 insgesamt. Geprüfte Alternativen: peoplefone-LDAP
-  ist von peoplefone gehostet und nur per Hand/Excel befüllbar; die peoplefone-API kann nur SMS; die
-  Microsoft-365-Anbindung braucht ein Firmenkonto (Tenant) - mit einem privaten Outlook.com-Konto
-  (Microsoft 365 Single) brach sie im Test ab. Neue Abhängigkeit `openpyxl`.
+- **peoplefone Firmen-Telefonbuch (2026-12-03, v1.42.0, Aufbau seit v1.42.2):** Button «peoplefone-Telefonbuch
+  (.xlsx)» auf `/export` (Ordner oder «Alle Kontakte»). Eine `.xlsx` («Excel-Datei 2007») mit Kopfzeile
+  Firma, Vorname, Nachname, Telefon Geschäft, Telefon Mobile, Telefon Privat - genau die Feldnamen im
+  Portal. Der Portal-Import liest Zeile 1 als Spaltennamen und lässt danach jedem Feld eine Spalte
+  zuordnen (Vorname und Nachname sind Pflicht). v1.42.0 hatte keine Kopfzeile (abgeleitet aus einem
+  Beispiel-Screenshot im Support) - die Zuordnung blieb leer und der Import brach ab. Alle Zellen als
+  Text, Typ im Portal «Firma» = für alle sichtbar. Pro Feld nur eine Nummer: Geschäft = erste
+  Direktnummer, die keine Schweizer Handynummer (+4175–79) ist, sonst Zentrale/Allgemein; Mobile =
+  «Direkt Handy», sonst eine als «Direkt» erfasste Handynummer, sonst «Privat Handy» - immer, weil im
+  Bestand fast alle Handynummern als «Privat Handy» erfasst sind und das bisherige peoplefone-Telefonbuch
+  sie ebenfalls führt; private Festnetznummer nur mit der Freigabe «Private Telefonnummer». Nummern als
+  +41… (`generator.telefon_e164`), damit die Anlage eingehende Anrufe zuordnet; Unklares bleibt
+  unverändert. Kontakte ohne Nummer fehlen; reine Firmenkontakte bekommen die Firma als Nachname.
+  Limit im Portal: 2000 Kontakte insgesamt (Anzeige «Sie können maximal N Kontakte hinzufügen» = noch
+  freie Plätze), der Import hängt an → vorher «Alle Kontakte löschen». Geprüfte Alternativen:
+  peoplefone-LDAP ist von peoplefone gehostet und nur per Hand/Excel befüllbar; die peoplefone-API kann
+  nur SMS; die Microsoft-365-Anbindung braucht ein Firmenkonto (Tenant) - mit einem privaten
+  Outlook.com-Konto (Microsoft 365 Single) brach sie im Test ab. Abhängigkeit `openpyxl`.
 
 ### 5.8 Mail-Eingang — Kontakte von unterwegs per Mail einreichen
 - **Umgesetzt (2026-07-28):** ein drittes Erfassungs­gleis neben Web-Neuanlage (5.1) und Import (5.6) für
